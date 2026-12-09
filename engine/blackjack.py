@@ -10,8 +10,11 @@ Rules (documented so measured edges are interpretable):
   exactly one card each and cannot be resplit; a 21 on a split hand is a
   plain 21, not a blackjack. No insurance or surrender yet.
 - Flat 1-unit bet per seat per round; bankrolls track cumulative units.
-- The shoe reshuffles between rounds when it runs low (and mid-round in the
-  rare case it empties, by rebuilding a fresh shoe).
+- The shoe is rebuilt whole and reshuffled between rounds when it runs low,
+  and after any round that ran it dry. A shoe that runs dry mid-round is
+  refilled once from the cards not on the table; if a round uses up every
+  card, a hand still to play stands on what it holds and the dealer stops
+  drawing. No round ever deals a card the shoe doesn't hold.
 
 A game is a session of `num_rounds` rounds at a table of `num_seats` seats.
 Each seat plays a Strategy: an object with
@@ -25,6 +28,7 @@ batch can compare them under identical conditions.
 from __future__ import annotations
 
 import random
+from collections import Counter
 from dataclasses import dataclass, field
 
 from . import events as ev
@@ -229,6 +233,8 @@ class BlackjackGame:
                 strategy=make_strategy(name),
             )
         self.shoe: list[Card] = []
+        self._table: list[Card] = []  # every card dealt this round, in deal order
+        self._refilled = False  # the shoe ran dry and was refilled this round
         self.events: list[ev.Event] = []
         self.record_events = record_events
         self.round = 0
@@ -245,15 +251,47 @@ class BlackjackGame:
             self.events.append(event)
 
     def _reshuffle(self) -> None:
+        """A whole new shoe: every card, shuffled."""
         self.shoe = build_shoe(self.num_decks)
         self.rng.shuffle(self.shoe)
         if self.record_events:
             self._emit(ev.ShoeShuffled(round=self.round, cards=len(self.shoe)))
 
+    def _refill(self) -> None:
+        """Refill an empty shoe mid-round from the discards: every card not on
+        the table. The new shoe is build_shoe's list with one copy of each
+        table card taken out (for each table card in deal order, the first
+        copy still in the list), then shuffled once. Taking the first copy each
+        time is the same as skipping the first k copies of a card the table
+        holds k of, which is what the loop does."""
+        taken = Counter(self._table)
+        shoe = []
+        for card in build_shoe(self.num_decks):
+            if taken[card]:
+                taken[card] -= 1
+            else:
+                shoe.append(card)
+        self.shoe = shoe
+        self.rng.shuffle(self.shoe)
+        self._refilled = True
+        if self.record_events:
+            self._emit(ev.ShoeShuffled(round=self.round, cards=len(self.shoe)))
+
+    def _no_card_left(self) -> bool:
+        """The shoe is empty and can't be refilled: this round has refilled
+        already, or every card is on the table."""
+        return not self.shoe and (
+            self._refilled or len(self._table) >= self.num_decks * 52
+        )
+
     def _draw(self) -> Card:
-        if not self.shoe:  # rare mid-round exhaustion: rebuild a fresh shoe
-            self._reshuffle()
-        return self.shoe.pop()
+        if not self.shoe:
+            if self._no_card_left():
+                raise RuntimeError("no card left to draw")
+            self._refill()
+        card = self.shoe.pop()
+        self._table.append(card)
+        return card
 
     def _deal(self, seat: int, cards: list[Card], face_up: bool = True,
               hand: int = 0) -> Card:
@@ -295,8 +333,12 @@ class BlackjackGame:
             raise RuntimeError("game is already over")
         mark = len(self.events)
         self.round += 1
-        if len(self.shoe) < self._reshuffle_at:
+        # a round that refilled the shoe is followed by a whole rebuild, so
+        # every round starts from a shoe that came from one whole shuffle
+        if self._refilled or len(self.shoe) < self._reshuffle_at:
             self._reshuffle()
+        self._table = []
+        self._refilled = False
 
         seat_ids = list(self.seats)
         if self.record_events:
@@ -326,14 +368,20 @@ class BlackjackGame:
                 i = 0
                 while i < len(hands_list):  # splits append hands while we play
                     hand = hands_list[i]
-                    if len(hand.cards) == 1:  # a split hand is owed its second card
-                        self._deal(sid, hand.cards, hand=i)
+                    if len(hand.cards) == 1 and not self._no_card_left():
+                        self._deal(sid, hand.cards, hand=i)  # a split hand's second card
                     while True:
                         total, _ = hand_value(hand.cards)
                         if total >= 21:
                             break
                         if hand.from_split_aces and len(hand.cards) == 2:
                             break  # split aces receive exactly one card
+                        if self._no_card_left():
+                            # no card left: the hand stands, unasked, on what it holds
+                            if self.record_events:
+                                self._emit(ev.SeatAction(round=self.round, seat=sid,
+                                                         action=STAND, total=total, hand=i))
+                            break
                         two = len(hand.cards) == 2
                         can_split = (two and len(hands_list) < MAX_SPLIT_HANDS
                                      and not hand.from_split_aces
@@ -385,7 +433,8 @@ class BlackjackGame:
             self._emit(ev.DealerRevealed(round=self.round, card=dealer[1],
                                          total=hand_value(dealer)[0]))
         if live and not dealer_bj:
-            while hand_value(dealer)[0] < 17:  # S17: stand on all 17s
+            # S17: stand on all 17s, or on less when no card is left
+            while hand_value(dealer)[0] < 17 and not self._no_card_left():
                 self._deal(DEALER, dealer)
         dealer_total = hand_value(dealer)[0]
 

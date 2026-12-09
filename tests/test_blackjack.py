@@ -5,13 +5,15 @@ order (the engine pops from the end, so the helper reverses them). Deal
 order each round: one card per seat, dealer upcard, second card per seat,
 dealer hole card, then hit/double cards as requested.
 """
+import random
 import unittest
+from collections import Counter
 
 from engine import events as ev
 from engine.blackjack import (
     DOUBLE, HIT, SPLIT, STAND, BasicStrategy, BlackjackGame, hand_value,
 )
-from engine.cards import Card
+from engine.cards import Card, build_shoe
 
 
 def C(rank, suit="Spades"):
@@ -228,6 +230,231 @@ class TestBasicStrategy(unittest.TestCase):
         self.assertEqual(s.decide(soft(7), 3, True), DOUBLE)       # A7 v 3
         self.assertEqual(s.decide(soft(7), 2, True), STAND)        # A7 v 2
         self.assertEqual(s.decide(soft(8), 6, True), STAND)        # A8
+
+
+
+def no_card_stops(game):
+    """Hands (the dealer's included) that stopped because no card was left,
+    read from the event log: a stand while the shoe is empty and can't be
+    refilled, and a dealer who revealed but finished under 17."""
+    stops = []
+    left = table = 0
+    in_round = refilled = revealed = False
+    full = game.num_decks * 52
+    for e in game.events:
+        if isinstance(e, ev.ShoeShuffled):
+            left = e.cards
+            refilled = in_round
+        elif isinstance(e, ev.RoundStarted):
+            in_round, refilled, revealed, table = True, False, False, 0
+        elif isinstance(e, ev.CardDealt):
+            left -= 1
+            table += 1
+        elif isinstance(e, ev.SeatAction) and e.action == STAND:
+            if left == 0 and (refilled or table >= full):
+                stops.append((e.round, e.seat, e.hand))
+        elif isinstance(e, ev.DealerRevealed):
+            revealed = True
+        elif isinstance(e, ev.HandResult) and e.seat == 1 and e.hand == 0:
+            if revealed and e.dealer_total < 17:
+                stops.append((e.round, 0, 0))
+        elif isinstance(e, ev.RoundSettled):
+            in_round = False
+    return stops
+
+
+class ShoeAudit:
+    """Watches every card a game deals and checks that no round deals a card
+    the shoe doesn't hold.
+
+    After every card dealt: for each of the 52 cards, the copies on the table
+    plus the copies in the shoe never exceed `decks`. A plain draw moves one
+    card from the shoe to the table and changes no card's sum, so the sums are
+    recounted whole only when the shoe was replaced (a whole rebuild or a
+    refill) and otherwise checked for the card just dealt.
+
+    At each round's end: the shoe, the table and the discards make exactly
+    `decks` decks. The audit keeps the discards itself: each round's table
+    joins them, and a refill or a whole rebuild empties them.
+    """
+
+    def __init__(self, test, game):
+        self.test = test
+        self.game = game
+        self.decks = game.num_decks
+        self.table = Counter()
+        self.discards = Counter()
+        self.shoe = None
+        self.expected_len = None
+        self.round_draws = 0
+        self.rebuilds = []  # rounds whose shoe was rebuilt whole before the deal
+        self.refills = []  # rounds whose shoe was refilled mid-round
+        original = game._draw
+
+        def draw():
+            card = original()
+            self._after_draw(card)
+            return card
+
+        game._draw = draw
+
+    def _after_draw(self, card):
+        game = self.game
+        self.round_draws += 1
+        self.table[card] += 1
+        if len(game.shoe) != self.expected_len - 1:
+            # the shoe was replaced before this draw: recount everything
+            (self.rebuilds if self.round_draws == 1 else self.refills).append(game.round)
+            self.discards = Counter()
+            self.shoe = Counter(game.shoe)
+            for c in build_shoe(1):
+                if self.table[c] + self.shoe[c] > self.decks:
+                    self.test.fail(f"round {game.round}: {c} over the shoe")
+        else:
+            self.shoe[card] -= 1
+            if self.shoe[card] < 0 or self.table[card] + self.shoe[card] > self.decks:
+                self.test.fail(f"round {game.round}: {card} over the shoe")
+        self.expected_len = len(game.shoe)
+
+    def play_round(self):
+        self.round_draws = 0
+        self.game.play_round()
+        total = self.shoe + self.table + self.discards
+        self.test.assertEqual(total, Counter({c: self.decks for c in build_shoe(1)}),
+                              f"round {self.game.round}: the cards don't make {self.decks} decks")
+        self.discards += self.table
+        self.table = Counter()
+
+    def run(self):
+        self.game.start()
+        self.shoe = Counter(self.game.shoe)
+        self.expected_len = len(self.game.shoe)
+        while not self.game.is_over:
+            self.play_round()
+
+
+class TestShoe(unittest.TestCase):
+    """The shoe when it runs dry: refilled once mid-round from the cards not
+    on the table, rebuilt whole before the next round, and when even that is
+    used up, hands stand on what they hold."""
+
+    def test_no_card_beyond_the_shoe_at_1000_seats(self):
+        # 77 decks is the smallest legal shoe for 1,000 seats (4 cards a place)
+        game = BlackjackGame(1000, 77, 200, strategies=["basic", "never-bust", "hit-below-17"],
+                             seed=5, record_events=False)
+        audit = ShoeAudit(self, game)
+        audit.run()
+        self.assertGreater(len(audit.refills), 40)  # about a third of the rounds refill
+        self.assertEqual(len(set(audit.refills)), len(audit.refills))  # once a round at most
+        # every round after a refill starts from a whole rebuild
+        for r in audit.refills:
+            if r < game.num_rounds:
+                self.assertIn(r + 1, audit.rebuilds)
+
+    def test_no_card_beyond_the_shoe_when_no_card_is_left(self):
+        # found by searching seeds: in round 16 the table takes all 52 cards
+        game = BlackjackGame(12, 1, 17, strategies=["basic"], seed=6233)
+        audit = ShoeAudit(self, game)
+        audit.run()
+        self.assertIn(16, audit.refills)
+        self.assertIn(17, audit.rebuilds)
+        self.assertEqual(self._midround_refills(game), audit.refills)
+        self.assertEqual(sorted({r for r, _, _ in no_card_stops(game)}), [16])
+
+    @staticmethod
+    def _midround_refills(game):
+        out = []
+        in_round = False
+        for e in game.events:
+            if isinstance(e, ev.RoundStarted):
+                in_round = True
+            elif isinstance(e, ev.RoundSettled):
+                in_round = False
+            elif isinstance(e, ev.ShoeShuffled) and in_round:
+                out.append(e.round)
+        return out
+
+    def test_refill_is_build_shoe_less_the_table_then_one_shuffle(self):
+        # Two decks, so the table's cards have a second copy left in the shoe.
+        # Player 10+6 against a dealer ten hits (basic), and the four-card
+        # shoe is empty by then.
+        table = [C(10), C(10, "Hearts"), C(6), C(7, "Hearts")]
+        game = BlackjackGame(1, 2, 2, strategies=["basic"], seed=3)
+        game.start()
+        game.shoe = list(reversed(table))
+        game._reshuffle_at = 0
+        rng = random.Random()
+        rng.setstate(game.rng.getstate())
+        game.play_round()
+
+        expected = build_shoe(2)
+        for card in table:  # the first copy still in the list, in deal order
+            expected.remove(card)
+        rng.shuffle(expected)
+        round1 = [e for e in game.events if e.round == 1]
+        shuffled = [i for i, e in enumerate(round1) if isinstance(e, ev.ShoeShuffled)]
+        self.assertEqual(len(shuffled), 1)
+        self.assertEqual(round1[shuffled[0]].cards, 104 - 4)
+        after = [e.card for e in round1[shuffled[0]:] if isinstance(e, ev.CardDealt)]
+        self.assertTrue(after)
+        self.assertEqual(after, list(reversed(expected))[:len(after)])
+        self.assertEqual(game.shoe, expected[:len(expected) - len(after)])
+
+        # The round after a refill starts from a whole new shoe, whatever the
+        # threshold says (it is 0 here).
+        rng.setstate(game.rng.getstate())
+        game.play_round()
+        round2 = [e for e in game.events if e.round == 2]
+        self.assertIsInstance(round2[0], ev.ShoeShuffled)
+        self.assertEqual(round2[0].cards, 104)
+        self.assertIsInstance(round2[1], ev.RoundStarted)
+        whole = build_shoe(2)
+        rng.shuffle(whole)
+        dealt = [e.card for e in round2 if isinstance(e, ev.CardDealt)]
+        self.assertEqual(dealt, list(reversed(whole))[:len(dealt)])
+
+    def test_refill_takes_the_first_copy_of_each_table_card(self):
+        game = BlackjackGame(1, 3, 1, seed=0)
+        game._table = [C(5), C(5), C(14, "Hearts")]
+        game.rng = random.Random(1)
+        game._refill()
+        expected = build_shoe(3)
+        for card in [C(5), C(5), C(14, "Hearts")]:
+            expected.remove(card)
+        random.Random(1).shuffle(expected)
+        self.assertEqual(game.shoe, expected)
+        self.assertTrue(game._refilled)
+
+    def test_a_round_refills_at_most_once(self):
+        game = BlackjackGame(12, 1, 300, strategies=["basic", "hit-below-17"], seed=2)
+        game.run()
+        per_round = Counter(TestShoe._midround_refills(game))
+        self.assertTrue(per_round)
+        self.assertEqual(max(per_round.values()), 1)
+
+    def test_hand_with_no_card_left_stands_unasked(self):
+        game = BlackjackGame(12, 1, 16, strategies=["basic"], seed=6233)
+        game.run()
+        stops = no_card_stops(game)
+        seats = [s for r, s, _ in stops if s != 0]
+        self.assertTrue(seats, "a seat's hand should stop for no card")
+        self.assertIn((16, 0, 0), stops)  # the dealer stops drawing too
+        round16 = [e for e in game.events if e.round == 16]
+        self.assertEqual(sum(isinstance(e, ev.CardDealt) for e in round16), 52)
+        # settlement is unchanged: bankrolls still sum every payout
+        for seat in game.seats.values():
+            paid = sum(e.payout for e in game.events
+                       if isinstance(e, ev.HandResult) and e.seat == seat.id)
+            self.assertAlmostEqual(seat.bankroll, paid)
+        self.assertEqual(game.summary(), self._quiet(12, 1, 16, ["basic"], 6233))
+
+    @staticmethod
+    def _quiet(*args):
+        seats, decks, rounds, strategies, seed = args
+        game = BlackjackGame(seats, decks, rounds, strategies=strategies, seed=seed,
+                             record_events=False)
+        game.run()
+        return game.summary()
 
 
 class TestSessions(unittest.TestCase):
