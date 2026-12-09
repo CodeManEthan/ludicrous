@@ -118,6 +118,63 @@ class WebHelpersTest(unittest.TestCase):
         # A batch runs where the server runs it.
         self.assertEqual(pick["blackjackBatch"], server)
 
+    # ------------------------------------------------- seats, decks, shoe
+
+    def test_seat_and_deck_limits_follow_where_the_game_runs(self):
+        limits = self.out["limits"]
+        for kind in ("single", "batch"):
+            for wasm in ("true", "false"):
+                with self.subTest(game="war", kind=kind, wasm=wasm):
+                    war = limits[f"war:{kind}:{wasm}"]
+                    self.assertEqual((war["seatsMin"], war["seatsMax"], war["decksMax"]), (2, 1000, 1000))
+        # The browser engine takes 1,000 seats and decks; so does a batch,
+        # which runs on the server whatever the browser can do.
+        for key in ("blackjack:single:true", "blackjack:batch:true", "blackjack:batch:false"):
+            with self.subTest(key=key):
+                bj = limits[key]
+                self.assertEqual((bj["seatsMin"], bj["seatsMax"], bj["decksMax"]), (1, 1000, 1000))
+                self.assertEqual(bj["seatsTitle"], "1–1000")
+        # Without WebAssembly a single game runs on the server's Python
+        # engine: 200 of each, and the inputs say why.
+        py = limits["blackjack:single:false"]
+        self.assertEqual((py["seatsMin"], py["seatsMax"], py["decksMax"]), (1, 200, 200))
+        self.assertIn("server", py["seatsTitle"])
+        self.assertIn("server", py["decksTitle"])
+
+    def test_blackjack_shoe_rule(self):
+        self.assertEqual(self.out["minDecks"],
+                         {"1": 1, "12": 1, "13": 2, "25": 2, "26": 3, "200": 16, "1000": 77})
+        shoe = self.out["shoe"]
+        self.assertIsNone(shoe["1000:77"])
+        self.assertEqual(shoe["1000:76"], "1,000 seats need at least 77 decks")
+        self.assertIsNone(shoe["12:1"])
+        self.assertEqual(shoe["13:1"], "13 seats need at least 2 decks")
+        self.assertIsNone(shoe["200:16"])
+        self.assertEqual(shoe["200:15"], "200 seats need at least 16 decks")
+
+    def test_blackjack_hint_beside_seats_and_decks(self):
+        hints = self.out["bjHints"]
+        quiet = {"text": "", "warn": False}
+        # A table one deck seats needs no hint.
+        self.assertEqual(hints["4:6:single:true"], quiet)
+        self.assertEqual(hints["12:1:single:true"], quiet)
+        self.assertEqual(hints["13:2:single:true"], {"text": "13 seats need at least 2 decks", "warn": False})
+        self.assertEqual(hints["1000:77:single:true"],
+                         {"text": "1,000 seats need at least 77 decks", "warn": False})
+        # Short of the rule it warns, in the words the run is refused with.
+        for key in ("1000:76:single:true", "1000:76:batch:true"):
+            self.assertEqual(hints[key], {"text": "1,000 seats need at least 77 decks", "warn": True})
+        # Without WebAssembly, a single game past the server's limits says why.
+        for key in ("1000:77:single:false", "200:201:single:false"):
+            self.assertEqual(hints[key], {"text": self.out["serverLimitText"], "warn": True})
+        self.assertEqual(hints["200:16:single:false"],
+                         {"text": "200 seats need at least 16 decks", "warn": False})
+        # A batch runs on the server's native core: the browser doesn't matter.
+        self.assertEqual(hints["1000:77:batch:false"],
+                         {"text": "1,000 seats need at least 77 decks", "warn": False})
+        self.assertEqual(self.out["linkRefusal"],
+                         "This link's game runs in the browser engine, which this browser can't run")
+
     # ------------------------------------------------------------- banner
 
     def test_banner_summarizes_more_than_three_eliminations(self):

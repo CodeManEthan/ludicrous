@@ -51,6 +51,8 @@ const BJ_PY_MAX_DECKS = 200;
 // only the browser engine plays. Where that engine can't run, the page
 // refuses rather than play a different game on the server.
 const V2_LINK_UNAVAILABLE = "This link's game runs in the browser engine, which this browser can't run";
+const BJ_SERVER_LIMIT_TEXT =
+  "This browser can't run the in-browser engine, so the server plays it: up to 200 seats and 200 decks";
 
 // The showcase game: what "Simulate a game" in the welcome popup plays, and
 // the "Ludicrous War" preset. Its deck count is the most decks, among the
@@ -587,13 +589,38 @@ function cardsHintText(players, decks) {
   return `${exact ? "" : "≈ "}${fmt.format(shown)} card${shown === 1 ? "" : "s"} each`;
 }
 
+// Blackjack's hint beside Seats/Decks: the fewest decks the table needs,
+// shown once that is more than one, in the words a short shoe is refused
+// with. Where single games run on the server (no WebAssembly), a table past
+// the server's limits is named instead.
+function blackjackHint(seats, decks, single, wasm) {
+  if (!(seats >= 1) || !(decks >= 1)) return { text: "", warn: false };
+  if (single && !wasm && (seats > BJ_PY_MAX_SEATS || decks > BJ_PY_MAX_DECKS)) {
+    return { text: BJ_SERVER_LIMIT_TEXT, warn: true };
+  }
+  if (blackjackMinDecks(seats) <= 1) return { text: "", warn: false };
+  return { text: blackjackShoeText(seats), warn: blackjackShoeProblem(seats, decks) !== null };
+}
+
+const CARDS_HINT_TITLE = "Cards are dealt round-robin, so when they don't divide evenly the first seats get one more";
+const SHOE_HINT_TITLE = "The shoe holds at least four cards for every seat and the dealer";
+
 function updateCardsHint() {
   const hint = $("#cardsHint");
-  if (gameType !== "war") { hint.hidden = true; return; }
-  const text = cardsHintText(Number($("#players").value), Number($("#decks").value));
+  const players = Number($("#players").value);
+  const decks = Number($("#decks").value);
+  let text, warn;
+  if (gameType === "war") {
+    text = cardsHintText(players, decks);
+    warn = text === NOT_ENOUGH_CARDS;
+    hint.title = CARDS_HINT_TITLE;
+  } else {
+    ({ text, warn } = blackjackHint(players, decks, mode === "single", v2Available()));
+    hint.title = SHOE_HINT_TITLE;
+  }
   hint.textContent = text;
   hint.hidden = !text;
-  hint.classList.toggle("warn", text === NOT_ENOUGH_CARDS);
+  hint.classList.toggle("warn", warn);
 }
 
 // Cards are dealt round-robin, so when they don't divide evenly the first
@@ -871,26 +898,52 @@ function setGameType(next) {
   $("#gameSel").value = next;
   if (next === "blackjack") {
     $("#decks").value = 6;
-    // Blackjack runs on the Python server engine, which seats at most 200
-    // (server.py PY_MAX_PLAYERS); only War has the Rust core that takes 1,000.
-    $("#players").min = 1;
-    $("#players").max = 200;
-    $("#players").title = "1–200";
     $("#players").value = Math.min(Number($("#players").value), 8) || 4;
   } else {
     $("#decks").value = 3;
-    $("#players").min = 2;
-    $("#players").max = 1000;
-    $("#players").title = "2–1000";
     $("#players").value = Math.max(Number($("#players").value), 2) || 6;
   }
   updateForm();
   showResults();
 }
 
+// The Players/Seats and Decks inputs' limits, per game and per mode. A limit
+// that depends on the browser applies only to what runs in the browser:
+// a Blackjack single game runs in the browser engine (1,000 seats and decks)
+// or, without WebAssembly, on the server's Python engine (200 of each); a
+// batch runs on the server whatever the browser can do, so it keeps 1,000.
+function sizeLimits(game, kind, wasm) {
+  if (game !== "blackjack") {
+    return { seatsMin: 2, seatsMax: 1000, decksMax: 1000, seatsTitle: "2–1000", decksTitle: "1–1000" };
+  }
+  if (kind === "single" && !wasm) {
+    const why = "this browser can't run the in-browser engine, so the server plays single games";
+    return {
+      seatsMin: 1, seatsMax: BJ_PY_MAX_SEATS, decksMax: BJ_PY_MAX_DECKS,
+      seatsTitle: `1–${BJ_PY_MAX_SEATS}: ${why}`, decksTitle: `1–${BJ_PY_MAX_DECKS}: ${why}`,
+    };
+  }
+  return {
+    seatsMin: 1, seatsMax: BJ_MAX_SEATS, decksMax: BJ_MAX_DECKS,
+    seatsTitle: `1–${BJ_MAX_SEATS}`, decksTitle: `1–${BJ_MAX_DECKS}`,
+  };
+}
+
+function applySizeLimits() {
+  const limits = sizeLimits(gameType, mode, v2Available());
+  const players = $("#players");
+  const decks = $("#decks");
+  players.min = limits.seatsMin;
+  players.max = limits.seatsMax;
+  players.title = limits.seatsTitle;
+  decks.max = limits.decksMax;
+  decks.title = limits.decksTitle;
+}
+
 function updateForm() {
   const batch = mode === "batch";
   const blackjack = gameType === "blackjack";
+  applySizeLimits();
   $("#gamesLabel").hidden = !batch;
   $("#roundsLabel").hidden = !blackjack;
   $("#maxRoundsLabel").hidden = blackjack;
@@ -947,6 +1000,21 @@ function showResults() {
   } else {
     for (const sel of SINGLE_SECTIONS) $(sel).hidden = true;
   }
+}
+
+// Start the run the form holds, as a link or a batch row's Replay does. A
+// Blackjack run pinned to v2 in a browser that can't run the browser engine
+// is refused here, before the form's own limits (200 seats there) could stop
+// it with a message that doesn't say why; simulate() refuses it the same way.
+function submitRun() {
+  if (gameType === "blackjack" && mode === "single" && urlEngine === "v2" && !v2Available()) {
+    urlEngine = null;
+    playOnLoad = false;
+    replaceUrlNext = false;
+    showError(V2_LINK_UNAVAILABLE);
+    return;
+  }
+  $("#setup").requestSubmit();
 }
 
 async function simulate(event) {
@@ -2601,7 +2669,7 @@ async function runBatch() {
   // Refused here, before anything is sent or cleared: the server would
   // refuse the same batch with the same words.
   const problem = gameType === "blackjack"
-    ? blackjackBudgetProblem(players, rounds, games)
+    ? blackjackShoeProblem(players, decks) || blackjackBudgetProblem(players, rounds, games)
     : warDealProblem(players, decks);
   if (problem) {
     showError(problem);
@@ -3072,7 +3140,7 @@ function replaySeed(seed) {
   // batch ran on or it won't be the game the table promised.
   urlEngine = batchData && batchData.engine === "v2" ? "v2" : "v1";
   setRoundCap(batchData ? batchData.config.max_rounds : 0);
-  $("#setup").requestSubmit();
+  submitRun();
   $("#nameMode").value = nameModeBefore;  // payload is read synchronously above
 }
 
@@ -3341,7 +3409,7 @@ const TOUR_STEPS = [
   { key: "game", title: "Pick a game",
     text: "War or Blackjack. For Blackjack you also choose the strategies the seats play." },
   { key: "size", title: "How big",
-    text: "How many players (seats, in Blackjack) and how many decks. War takes up to 1,000 of each. In War, the hint beside them says how many cards each player gets." },
+    text: "How many players (seats, in Blackjack) and how many decks. War takes up to 1,000 of each, and Blackjack up to 1,000 seats. In War, the hint beside them says how many cards each player gets; in Blackjack, how many decks a big table needs." },
   { key: "options", title: "Options",
     text: "The seed: the same seed replays the same game. Depending on the game, Options can also cap the rounds, name the players, import a saved game, and estimate how long a game will run." },
   { key: "run", title: "Run it",
@@ -3747,7 +3815,7 @@ function applyRunConfig(config) {
   updateEstimateLine();
   updateCardsHint();
   if (config.run) {
-    $("#setup").requestSubmit();
+    submitRun();
     return true;
   }
   return false;

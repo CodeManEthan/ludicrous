@@ -99,6 +99,24 @@ class FirstVisitTest(unittest.TestCase):
         self.assertEqual(runs["bjBatchFits"]["error"], "")
         self.assertEqual(len(runs["bjBatchFits"]["sent"]), 1)
 
+    def test_blackjack_run_with_a_short_shoe_is_refused_before_sending(self):
+        runs = self.out["runs"]
+        for name, words in (("bjSingleShort", "1,000 seats need at least 77 decks"),
+                            ("bjSingleShortSmall", "13 seats need at least 2 decks"),
+                            ("bjBatchShort", "1,000 seats need at least 77 decks"),
+                            # The shoe is named before the budget.
+                            ("bjBatchShortOverBudget", "1,000 seats need at least 77 decks")):
+            with self.subTest(run=name):
+                self.assertEqual(runs[name]["error"], words)
+                self.assertEqual(runs[name]["sent"], [])
+                self.assertEqual(runs[name]["workers"], 0)
+                self.assertEqual(runs[name]["posts"], [])
+        # Four cards per place exactly is a legal table, and the browser
+        # engine is asked to play it.
+        self.assertEqual(runs["bjSingleExact"]["error"], "")
+        self.assertEqual(runs["bjSingleExact"]["posts"], ["prepare:blackjack"])
+        self.assertEqual(runs["bjSingleExact"]["sent"], [])
+
     def test_blackjack_preset_fits_the_budget(self):
         preset = self.out["showdown"]
         self.assertIsNone(preset["msg"])

@@ -1,8 +1,9 @@
 // Loads web/app.js in node with a small fake DOM and prints what the first-
 // visit helpers decide: the showcase deck count on the committed rounds
 // grid, the cards-per-player hint, the seat-bias caption, the Blackjack
-// budget message, and whether a War run with fewer cards than players is
-// refused before anything is sent. Driven by tests/test_first_visit.py.
+// budget message, and whether a War run with fewer cards than players, or a
+// Blackjack run on too small a shoe, is refused before anything is sent.
+// Driven by tests/test_first_visit.py.
 import fs from "node:fs";
 import vm from "node:vm";
 
@@ -37,9 +38,12 @@ const document = new Proxy({}, {
 
 // Anything that would reach an engine is counted: a request to the server,
 // or a worker for the in-browser engine.
-const sent = { fetch: [], workers: 0 };
+const sent = { fetch: [], workers: 0, posts: [] };
 const fetch = (url, init) => { sent.fetch.push(String(url)); return inert(); };
-function Worker() { sent.workers += 1; return inert(); }
+function Worker() {
+  sent.workers += 1;
+  return { postMessage: (m) => { sent.posts.push(`${m.type}:${m.game ?? ""}`); }, terminate() {} };
+}
 
 const ctx = vm.createContext({
   window: inert(), document, localStorage: inert(), navigator: inert(),
@@ -93,19 +97,27 @@ const attempt = (game, runMode, fields) => {
   for (const [sel, value] of Object.entries(fields)) $el(sel).value = String(value);
   $el("#simulateBtn").disabled = false;
   $el("#error").textContent = "";
-  const before = { fetch: sent.fetch.length, workers: sent.workers };
+  const before = { fetch: sent.fetch.length, workers: sent.workers, posts: sent.posts.length };
   t.simulate();
   return {
     error: $el("#error").textContent,
     sent: sent.fetch.slice(before.fetch),
     workers: sent.workers - before.workers,
+    posts: sent.posts.slice(before.posts),
   };
 };
 out.runs = {
   warSingleShort: attempt("war", "single", { "#players": 521, "#decks": 10 }),
   warSingleExact: attempt("war", "single", { "#players": 520, "#decks": 10 }),
   warBatchShort: attempt("war", "batch", { "#players": 1000, "#decks": 19, "#games": 10 }),
-  bjBatchOver: attempt("blackjack", "batch", { "#players": 200, "#decks": 6, "#rounds": 100, "#games": 1000 }),
-  bjBatchFits: attempt("blackjack", "batch", { "#players": 200, "#decks": 6, "#rounds": 100, "#games": 500 }),
+  bjBatchOver: attempt("blackjack", "batch", { "#players": 200, "#decks": 16, "#rounds": 100, "#games": 1000 }),
+  bjBatchFits: attempt("blackjack", "batch", { "#players": 200, "#decks": 16, "#rounds": 100, "#games": 500 }),
+  // A Blackjack shoe short of four cards per place is refused before
+  // anything is sent, in single games and batches alike.
+  bjSingleShort: attempt("blackjack", "single", { "#players": 1000, "#decks": 76, "#rounds": 10 }),
+  bjSingleShortSmall: attempt("blackjack", "single", { "#players": 13, "#decks": 1, "#rounds": 10 }),
+  bjSingleExact: attempt("blackjack", "single", { "#players": 12, "#decks": 1, "#rounds": 10 }),
+  bjBatchShort: attempt("blackjack", "batch", { "#players": 1000, "#decks": 76, "#rounds": 10, "#games": 1 }),
+  bjBatchShortOverBudget: attempt("blackjack", "batch", { "#players": 1000, "#decks": 76, "#rounds": 10000, "#games": 10000 }),
 };
 process.stdout.write(JSON.stringify(out));

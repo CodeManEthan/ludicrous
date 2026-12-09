@@ -32,6 +32,8 @@ vm.runInContext(src + `
   setGrid: (g) => { roundsGrid = g; },
   setState: (s) => { state = s; layoutPrefs = {}; },
   runQuery, configFromQuery, serverRunConfig, batchRunConfig,
+  sizeLimits, blackjackHint, blackjackShoeProblem, blackjackMinDecks,
+  linkRefusal: V2_LINK_UNAVAILABLE, serverLimitText: BJ_SERVER_LIMIT_TEXT,
   pickFor: (game, kind, forced, wasm) => {
     gameType = game; mode = kind; urlEngine = forced;
     const real = v2Available;
@@ -95,6 +97,25 @@ for (const game of ["war", "blackjack"]) {
   }
 }
 out.pick.blackjackBatch = plain(t.pickFor("blackjack", "batch", "v2", true));
+
+// The Seats/Decks limits per game, mode and engine, and Blackjack's hint.
+out.limits = {};
+for (const game of ["war", "blackjack"]) {
+  for (const kind of ["single", "batch"]) {
+    for (const wasm of [true, false]) out.limits[`${game}:${kind}:${wasm}`] = plain(t.sizeLimits(game, kind, wasm));
+  }
+}
+out.minDecks = Object.fromEntries([1, 12, 13, 25, 26, 200, 1000].map((s) => [s, t.blackjackMinDecks(s)]));
+out.shoe = Object.fromEntries([[1000, 77], [1000, 76], [12, 1], [13, 1], [200, 16], [200, 15]]
+  .map(([s, d]) => [`${s}:${d}`, t.blackjackShoeProblem(s, d)]));
+out.bjHints = {};
+for (const [s, d, single, wasm] of [[4, 6, true, true], [12, 1, true, true], [13, 2, true, true],
+  [1000, 77, true, true], [1000, 76, true, true], [1000, 76, false, true], [1000, 77, true, false],
+  [200, 201, true, false], [200, 16, true, false], [1000, 77, false, false]]) {
+  out.bjHints[`${s}:${d}:${single ? "single" : "batch"}:${wasm}`] = plain(t.blackjackHint(s, d, single, wasm));
+}
+out.serverLimitText = t.serverLimitText;
+out.linkRefusal = t.linkRefusal;
 
 // The configs the page builds after a server single run and a batch.
 const warPayload = { game: "war", players: 6, decks: 3, names: "random", seed: "", max_rounds: 0 };
