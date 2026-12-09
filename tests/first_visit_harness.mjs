@@ -2,7 +2,9 @@
 // visit helpers decide: the showcase deck count on the committed rounds
 // grid, the cards-per-player hint, the seat-bias caption, the Blackjack
 // budget message, and whether a War run with fewer cards than players, or a
-// Blackjack run on too small a shoe, is refused before anything is sent.
+// Blackjack run on too small a shoe, is refused before anything is sent. A
+// v2 Blackjack link in a browser without WebAssembly is refused too, and
+// leaves the seed box empty.
 // Driven by tests/test_first_visit.py.
 import fs from "node:fs";
 import vm from "node:vm";
@@ -38,8 +40,12 @@ const document = new Proxy({}, {
 
 // Anything that would reach an engine is counted: a request to the server,
 // or a worker for the in-browser engine.
-const sent = { fetch: [], workers: 0, posts: [] };
-const fetch = (url, init) => { sent.fetch.push(String(url)); return inert(); };
+const sent = { fetch: [], bodies: [], workers: 0, posts: [] };
+const fetch = (url, init) => {
+  sent.fetch.push(String(url));
+  sent.bodies.push(init && init.body ? JSON.parse(init.body) : null);
+  return inert();
+};
 function Worker() {
   sent.workers += 1;
   return { postMessage: (m) => { sent.posts.push(`${m.type}:${m.game ?? ""}`); }, terminate() {} };
@@ -61,6 +67,7 @@ vm.runInContext(src + `
   presets: PRESETS, budget: BJ_HAND_BUDGET, notEnough: NOT_ENOUGH_CARDS,
   setForm: (g, m) => { gameType = g; mode = m; },
   simulate: () => { simulate({ preventDefault() {} }); },
+  submitRun, setUrlEngine: (e) => { urlEngine = e; }, linkRefusal: V2_LINK_UNAVAILABLE,
 };`, ctx, { filename: "app.js" });
 const t = ctx.__t;
 const out = {};
@@ -119,5 +126,44 @@ out.runs = {
   bjSingleExact: attempt("blackjack", "single", { "#players": 12, "#decks": 1, "#rounds": 10 }),
   bjBatchShort: attempt("blackjack", "batch", { "#players": 1000, "#decks": 76, "#rounds": 10, "#games": 1 }),
   bjBatchShortOverBudget: attempt("blackjack", "batch", { "#players": 1000, "#decks": 76, "#rounds": 10000, "#games": 10000 }),
+};
+
+// A v2 Blackjack link in a browser without WebAssembly: refused whether it
+// arrives as a link (submitRun) or as a submitted form (simulate). Either way
+// the seed box is emptied, so the next plain Simulate sends no seed and the
+// server draws a new one.
+vm.runInContext("delete globalThis.WebAssembly", ctx);
+const linkSeed = "994481711";
+const linkAttempt = (via) => {
+  t.setForm("blackjack", "single");
+  for (const [sel, value] of Object.entries({ "#players": 200, "#decks": 16, "#rounds": 100 })) {
+    $el(sel).value = String(value);
+  }
+  $el("#seed").value = linkSeed;
+  $el("#simulateBtn").disabled = false;
+  $el("#error").textContent = "";
+  t.setUrlEngine("v2");
+  const before = { fetch: sent.fetch.length, workers: sent.workers, posts: sent.posts.length };
+  if (via === "submitRun") t.submitRun(); else t.simulate();
+  const refused = {
+    error: $el("#error").textContent,
+    seedBox: $el("#seed").value,
+    sent: sent.fetch.slice(before.fetch),
+    workers: sent.workers - before.workers,
+    posts: sent.posts.slice(before.posts),
+  };
+  // The next plain Simulate, with nothing changed.
+  $el("#error").textContent = "";
+  const next = sent.fetch.length;
+  t.simulate();
+  refused.nextSent = sent.fetch.slice(next);
+  refused.nextSeed = sent.bodies.slice(next).map((b) => b && b.seed);
+  return refused;
+};
+out.v2LinkNoWasm = {
+  linkSeed,
+  refusal: t.linkRefusal,
+  viaSubmitRun: linkAttempt("submitRun"),
+  viaSimulate: linkAttempt("simulate"),
 };
 process.stdout.write(JSON.stringify(out));

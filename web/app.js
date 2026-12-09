@@ -1006,11 +1006,15 @@ function showResults() {
 // Blackjack run pinned to v2 in a browser that can't run the browser engine
 // is refused here, before the form's own limits (200 seats there) could stop
 // it with a message that doesn't say why; simulate() refuses it the same way.
+// The refusal empties the seed box: the link's seed is spent, so the next
+// plain Simulate draws a new seed instead of playing the link's seed on the
+// server's engine as a different game.
 function submitRun() {
   if (gameType === "blackjack" && mode === "single" && urlEngine === "v2" && !v2Available()) {
     urlEngine = null;
     playOnLoad = false;
     replaceUrlNext = false;
+    $("#seed").value = "";
     showError(V2_LINK_UNAVAILABLE);
     return;
   }
@@ -1038,6 +1042,7 @@ async function simulate(event) {
   if (engine === "v2" && linked && !v2Available()) {
     playOnLoad = false;
     replaceUrlNext = false;
+    $("#seed").value = "";
     showError(V2_LINK_UNAVAILABLE);
     return;
   }
