@@ -5,12 +5,14 @@ simulates games and emits an **event log** — a complete recording that any
 frontend (the web UI, the CLI, tests) can replay at any speed without
 re-running the simulation.
 
-It is the reference implementation. War also runs on a Rust core, in the browser as
-WebAssembly and on the server as a native batch runner, which tests hold to these
-rules game for game; see [the README's architecture section](../README.md#architecture).
-Blackjack's rules are ported to the same Rust core (`ludicrous-core`), held to
-this engine session for session by an oracle grid
-(`core-rs/oracle/gen_oracle_blackjack.py`) and byte-for-byte event fixtures.
+It is the reference implementation. Both games also run on a Rust core, in the
+browser as WebAssembly and on the server as a native batch runner, which tests hold
+to these rules game for game; see [the README's architecture section](../README.md#architecture).
+For Blackjack the Rust core (`ludicrous-core`) is held to this engine session for
+session by an oracle grid (`core-rs/oracle/gen_oracle_blackjack.py`) and
+byte-for-byte event fixtures. This engine still plays every War and Blackjack game
+on the server (up to 200 players or seats and 200 decks), the command-line
+simulator, and batches when the native runner is missing.
 
 ## Layout
 
@@ -130,6 +132,9 @@ the outlier lists with `completed=False`.
 the blackjack equivalent (one row per session);
 `summarize_blackjack_batch(rows)` aggregates per-strategy hands/net/EV, the
 session-net distribution, and the best/worst sessions with their seeds.
+The server runs both games' batches on the native runner (`bin/lud-batch`) when
+it starts; for Blackjack the runner writes rows of exactly this shape and the
+server summarises them with `summarize_blackjack_batch`.
 
 ## Event vocabulary
 
