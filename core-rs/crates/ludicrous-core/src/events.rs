@@ -63,6 +63,71 @@ pub enum Event<'a> {
         winner: Option<u32>,
         total_rounds: u32,
     },
+
+    // ---------------------------------------------------------- blackjack
+    // `GameStarted`, `RoundStarted` and `GameOver` are shared with War. Seat
+    // ids are 1-based and seat 0 is the dealer in `CardDealt`. Money is in
+    // half units (`payout_half: 3` is 1.5 units) so it stays an integer here
+    // and prints as the float Python writes.
+    StrategiesAssigned {
+        round: u32,
+        /// Index i is seat i + 1.
+        strategies: &'a [&'static str],
+    },
+    ShoeShuffled {
+        round: u32,
+        cards: u32,
+    },
+    CardDealt {
+        round: u32,
+        seat: u32,
+        card: u8,
+        face_up: bool,
+        hand: u32,
+    },
+    SeatAction {
+        round: u32,
+        seat: u32,
+        action: &'static str,
+        total: u32,
+        hand: u32,
+    },
+    HandSplit {
+        round: u32,
+        seat: u32,
+        hand: u32,
+        new_hand: u32,
+    },
+    DealerRevealed {
+        round: u32,
+        card: u8,
+        total: u32,
+    },
+    HandResult {
+        round: u32,
+        seat: u32,
+        outcome: &'static str,
+        payout_half: i64,
+        player_total: u32,
+        dealer_total: u32,
+        hand: u32,
+    },
+    RoundSettled {
+        round: u32,
+        /// Cumulative bankroll in half units. Index i is seat i + 1.
+        bankrolls_half: &'a [i64],
+    },
+}
+
+/// A half-unit amount the way Python's `repr(float)` writes it: `1.0`,
+/// `-0.5`, `0.0`. Every Blackjack amount is a multiple of 0.5 far below
+/// 2^52, so the float is exact and this is its shortest repr.
+pub fn push_half_units(out: &mut String, half: i64) {
+    if half < 0 {
+        out.push('-');
+    }
+    let a = half.unsigned_abs();
+    push_fmt(out, format_args!("{}.{}", a / 2, if a % 2 == 1 { 5 } else { 0 }));
 }
 
 pub trait EventSink {
@@ -103,7 +168,7 @@ impl EventSink for CountingSink {
 /// Hand-rolled rather than serde -- the payloads are this simple, and a wasm
 /// bundle that does not link a derive-based serializer is a good deal
 /// smaller.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct JsonSink {
     pub out: String,
     pub count: u64,
@@ -118,6 +183,18 @@ impl JsonSink {
             count: 0,
             names,
         }
+    }
+
+    /// The names `engine/blackjack.py` gives its seats: "Seat 1", "Seat 2", ...
+    pub fn for_blackjack(seats: u32) -> Self {
+        JsonSink::new((1..=seats).map(|i| format!("Seat {}", i)).collect())
+    }
+
+    fn card(&mut self, card: u8) {
+        push_fmt(
+            &mut self.out,
+            format_args!("[{}, \"{}\"]", rank(card), suit_name(card)),
+        );
     }
 
     fn int_map(&mut self, key: &str, pairs: &[(u32, u32)]) {
@@ -297,6 +374,131 @@ impl EventSink for JsonSink {
                         total_rounds
                     ),
                 );
+            }
+            Event::StrategiesAssigned { round, strategies } => {
+                push_fmt(
+                    &mut self.out,
+                    format_args!("{{\"round\": {}, \"strategies\": {{", round),
+                );
+                for (i, name) in strategies.iter().enumerate() {
+                    if i > 0 {
+                        self.out.push_str(", ");
+                    }
+                    push_fmt(&mut self.out, format_args!("\"{}\": \"{}\"", i + 1, name));
+                }
+                self.out.push_str("}, \"type\": \"StrategiesAssigned\"}\n");
+            }
+            Event::ShoeShuffled { round, cards } => {
+                push_fmt(
+                    &mut self.out,
+                    format_args!(
+                        "{{\"round\": {}, \"cards\": {}, \"type\": \"ShoeShuffled\"}}\n",
+                        round, cards
+                    ),
+                );
+            }
+            Event::CardDealt {
+                round,
+                seat,
+                card,
+                face_up,
+                hand,
+            } => {
+                push_fmt(
+                    &mut self.out,
+                    format_args!("{{\"round\": {}, \"seat\": {}, \"card\": ", round, seat),
+                );
+                self.card(card);
+                push_fmt(
+                    &mut self.out,
+                    format_args!(
+                        ", \"face_up\": {}, \"hand\": {}, \"type\": \"CardDealt\"}}\n",
+                        if face_up { "true" } else { "false" },
+                        hand
+                    ),
+                );
+            }
+            Event::SeatAction {
+                round,
+                seat,
+                action,
+                total,
+                hand,
+            } => {
+                push_fmt(
+                    &mut self.out,
+                    format_args!(
+                        "{{\"round\": {}, \"seat\": {}, \"action\": \"{}\", \"total\": {}, \
+                         \"hand\": {}, \"type\": \"SeatAction\"}}\n",
+                        round, seat, action, total, hand
+                    ),
+                );
+            }
+            Event::HandSplit {
+                round,
+                seat,
+                hand,
+                new_hand,
+            } => {
+                push_fmt(
+                    &mut self.out,
+                    format_args!(
+                        "{{\"round\": {}, \"seat\": {}, \"hand\": {}, \"new_hand\": {}, \
+                         \"type\": \"HandSplit\"}}\n",
+                        round, seat, hand, new_hand
+                    ),
+                );
+            }
+            Event::DealerRevealed { round, card, total } => {
+                push_fmt(&mut self.out, format_args!("{{\"round\": {}, \"card\": ", round));
+                self.card(card);
+                push_fmt(
+                    &mut self.out,
+                    format_args!(", \"total\": {}, \"type\": \"DealerRevealed\"}}\n", total),
+                );
+            }
+            Event::HandResult {
+                round,
+                seat,
+                outcome,
+                payout_half,
+                player_total,
+                dealer_total,
+                hand,
+            } => {
+                push_fmt(
+                    &mut self.out,
+                    format_args!(
+                        "{{\"round\": {}, \"seat\": {}, \"outcome\": \"{}\", \"payout\": ",
+                        round, seat, outcome
+                    ),
+                );
+                push_half_units(&mut self.out, payout_half);
+                push_fmt(
+                    &mut self.out,
+                    format_args!(
+                        ", \"player_total\": {}, \"dealer_total\": {}, \"hand\": {}, \
+                         \"type\": \"HandResult\"}}\n",
+                        player_total, dealer_total, hand
+                    ),
+                );
+            }
+            Event::RoundSettled {
+                round,
+                bankrolls_half,
+            } => {
+                push_fmt(
+                    &mut self.out,
+                    format_args!("{{\"round\": {}, \"bankrolls\": {{", round),
+                );
+                for (i, &b) in bankrolls_half.iter().enumerate() {
+                    if i > 0 {
+                        self.out.push_str(", ");
+                    }
+                    push_fmt(&mut self.out, format_args!("\"{}\": ", i + 1));
+                    push_half_units(&mut self.out, b);
+                }
+                self.out.push_str("}, \"type\": \"RoundSettled\"}\n");
             }
         }
     }

@@ -65,3 +65,42 @@ fn json_matches_the_python_recording() {
         include_str!("data/events_5p1d_seed11.ndjson"),
     );
 }
+
+fn check_blackjack(seats: u32, decks: u32, rounds: u32, strategies: &[&str], seed: u64, want: &str) {
+    use ludicrous_core::blackjack::{BlackjackGame, Config};
+    let strategies = Config::strategies_from_names(strategies.iter().copied()).unwrap();
+    let cfg = Config::new(seats, decks, rounds, strategies);
+    let mut g = BlackjackGame::with_sink(
+        cfg,
+        CPythonRng::seeded(seed),
+        seed,
+        JsonSink::for_blackjack(seats),
+    );
+    g.run();
+    let got: Vec<&str> = g.sink.out.lines().collect();
+    let want: Vec<&str> = want.lines().collect();
+    assert_eq!(got.len(), want.len(), "{}s/{}d seed {}: event count", seats, decks, seed);
+    for (i, (a, b)) in got.iter().zip(want.iter()).enumerate() {
+        assert_eq!(a, b, "{}s/{}d seed {}: event {}", seats, decks, seed, i);
+    }
+}
+
+#[test]
+fn blackjack_json_matches_the_python_recording() {
+    check_blackjack(
+        3,
+        1,
+        30,
+        &["basic", "never-bust", "hit-below-15", "hit-below-16", "hit-below-17"],
+        1,
+        include_str!("data/events_bj_3s1d30r_seed1.ndjson"),
+    );
+    check_blackjack(
+        12,
+        1,
+        6,
+        &["basic", "hit-below-17"],
+        10,
+        include_str!("data/events_bj_12s1d6r_seed10.ndjson"),
+    );
+}
