@@ -32,6 +32,14 @@ vm.runInContext(src + `
   setGrid: (g) => { roundsGrid = g; },
   setState: (s) => { state = s; layoutPrefs = {}; },
   runQuery, configFromQuery, serverRunConfig, batchRunConfig,
+  sizeLimits, blackjackHint, blackjackShoeProblem, blackjackMinDecks,
+  linkRefusal: V2_LINK_UNAVAILABLE, serverLimitText: BJ_SERVER_LIMIT_TEXT,
+  pickFor: (game, kind, forced, wasm) => {
+    gameType = game; mode = kind; urlEngine = forced;
+    const real = v2Available;
+    v2Available = () => wasm;
+    try { return pickEngine(); } finally { v2Available = real; }
+  },
   describeEliminations, speedLabel, estimateRounds, rowEstimate,
 };`, ctx, { filename: "app.js" });
 const t = ctx.__t;
@@ -46,7 +54,8 @@ const configs = {
   warSingleV2Capped: { game: "war", mode: "single", engine: "v2", players: 6, decks: 3, maxRounds: 5000, names: "default", seed: 123456789 },
   warSingleServer: { game: "war", mode: "single", engine: "v1", players: 6, decks: 3, maxRounds: 0, names: "random", seed: 42 },
   warSingleServerCapped: { game: "war", mode: "single", engine: "v1", players: 6, decks: 3, maxRounds: 1000000, names: "random", seed: 42 },
-  blackjackSingle: { game: "blackjack", mode: "single", players: 200, decks: 6, rounds: 100, strategies, seed: 7 },
+  blackjackSingleV2: { game: "blackjack", mode: "single", engine: "v2", players: 1000, decks: 77, rounds: 100, strategies, seed: 7 },
+  blackjackSingleServer: { game: "blackjack", mode: "single", engine: "v1", players: 200, decks: 6, rounds: 100, strategies, seed: 7 },
   warBatchV2: { game: "war", mode: "batch", engine: "v2", players: 4, decks: 1, games: 1000, maxRounds: 0, seed: 0 },
   warBatchV2Capped: { game: "war", mode: "batch", engine: "v2", players: 100, decks: 20, games: 500, maxRounds: 2000, seed: 314159 },
   warBatchPython: { game: "war", mode: "batch", players: 4, decks: 1, games: 1000, maxRounds: 0, seed: 99 },
@@ -70,6 +79,43 @@ out.modern = {
   blackjack: fromQuery("game=blackjack&players=4&decks=6&rounds=100&strategies=basic,hit-below-17&seed=1&run=1"),
   warBatch: fromQuery("mode=batch&players=4&decks=1&games=1000&seed=0&run=1"),
 };
+// Blackjack single links: written before the browser engine (no engine),
+// by it (engine=v2), and form-only (no run=1).
+out.blackjackLinks = {
+  old: fromQuery("game=blackjack&players=4&decks=6&rounds=100&strategies=basic&seed=1&run=1"),
+  v2: fromQuery("game=blackjack&engine=v2&players=1000&decks=77&rounds=100&strategies=basic&seed=1&run=1"),
+  prefill: fromQuery("game=blackjack&players=4&decks=6&rounds=100&strategies=basic&seed=1"),
+};
+
+// Which engine a Simulate picks, and whether a link pinned it.
+out.pick = {};
+for (const game of ["war", "blackjack"]) {
+  for (const forced of [null, "v1", "v2"]) {
+    for (const wasm of [true, false]) {
+      out.pick[`${game}:${forced}:${wasm}`] = plain(t.pickFor(game, "single", forced, wasm));
+    }
+  }
+}
+out.pick.blackjackBatch = plain(t.pickFor("blackjack", "batch", "v2", true));
+
+// The Seats/Decks limits per game, mode and engine, and Blackjack's hint.
+out.limits = {};
+for (const game of ["war", "blackjack"]) {
+  for (const kind of ["single", "batch"]) {
+    for (const wasm of [true, false]) out.limits[`${game}:${kind}:${wasm}`] = plain(t.sizeLimits(game, kind, wasm));
+  }
+}
+out.minDecks = Object.fromEntries([1, 12, 13, 25, 26, 200, 1000].map((s) => [s, t.blackjackMinDecks(s)]));
+out.shoe = Object.fromEntries([[1000, 77], [1000, 76], [12, 1], [13, 1], [200, 16], [200, 15]]
+  .map(([s, d]) => [`${s}:${d}`, t.blackjackShoeProblem(s, d)]));
+out.bjHints = {};
+for (const [s, d, single, wasm] of [[4, 6, true, true], [12, 1, true, true], [13, 2, true, true],
+  [1000, 77, true, true], [1000, 76, true, true], [1000, 76, false, true], [1000, 77, true, false],
+  [200, 201, true, false], [200, 16, true, false], [1000, 77, false, false]]) {
+  out.bjHints[`${s}:${d}:${single ? "single" : "batch"}:${wasm}`] = plain(t.blackjackHint(s, d, single, wasm));
+}
+out.serverLimitText = t.serverLimitText;
+out.linkRefusal = t.linkRefusal;
 
 // The configs the page builds after a server single run and a batch.
 const warPayload = { game: "war", players: 6, decks: 3, names: "random", seed: "", max_rounds: 0 };

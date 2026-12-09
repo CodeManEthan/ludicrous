@@ -9,6 +9,9 @@
   before sending anything to an engine.
 - A Blackjack batch over the hand budget is refused before it is sent, with the
   server's own message, and the Blackjack preset fits the budget.
+- A Blackjack link that plays only in the browser engine, opened in a browser
+  without WebAssembly, is refused before anything is sent, and its seed leaves
+  the seed box, so the next plain Simulate plays a new seed.
 """
 import json
 import shutil
@@ -98,6 +101,39 @@ class FirstVisitTest(unittest.TestCase):
         self.assertEqual(over["error"], str(caught.exception))
         self.assertEqual(runs["bjBatchFits"]["error"], "")
         self.assertEqual(len(runs["bjBatchFits"]["sent"]), 1)
+
+    def test_blackjack_run_with_a_short_shoe_is_refused_before_sending(self):
+        runs = self.out["runs"]
+        for name, words in (("bjSingleShort", "1,000 seats need at least 77 decks"),
+                            ("bjSingleShortSmall", "13 seats need at least 2 decks"),
+                            ("bjBatchShort", "1,000 seats need at least 77 decks"),
+                            # The shoe is named before the budget.
+                            ("bjBatchShortOverBudget", "1,000 seats need at least 77 decks")):
+            with self.subTest(run=name):
+                self.assertEqual(runs[name]["error"], words)
+                self.assertEqual(runs[name]["sent"], [])
+                self.assertEqual(runs[name]["workers"], 0)
+                self.assertEqual(runs[name]["posts"], [])
+        # Four cards per place exactly is a legal table, and the browser
+        # engine is asked to play it.
+        self.assertEqual(runs["bjSingleExact"]["error"], "")
+        self.assertEqual(runs["bjSingleExact"]["posts"], ["prepare:blackjack"])
+        self.assertEqual(runs["bjSingleExact"]["sent"], [])
+
+    def test_v2_link_without_webassembly_is_refused_and_empties_the_seed_box(self):
+        case = self.out["v2LinkNoWasm"]
+        for via in ("viaSubmitRun", "viaSimulate"):
+            run = case[via]
+            with self.subTest(via=via):
+                self.assertEqual(run["error"], case["refusal"])
+                self.assertEqual(run["sent"], [])
+                self.assertEqual(run["workers"], 0)
+                self.assertEqual(run["posts"], [])
+                self.assertEqual(run["seedBox"], "")
+                # The next Simulate goes to the server with no seed, so the
+                # server draws a new one rather than replaying the link's.
+                self.assertEqual(run["nextSent"], ["/api/simulate"])
+                self.assertEqual(run["nextSeed"], [""])
 
     def test_blackjack_preset_fits_the_budget(self):
         preset = self.out["showdown"]
