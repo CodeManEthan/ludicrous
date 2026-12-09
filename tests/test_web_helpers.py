@@ -61,6 +61,8 @@ class WebHelpersTest(unittest.TestCase):
         self.assertIn("seed=4243", self.out["batchPython"])
         self.assertTrue(self.out["batchBlackjack"].startswith("game=blackjack&mode=batch&"))
         self.assertIn("seed=4244", self.out["batchBlackjack"])
+        self.assertNotIn("engine=", self.out["batchBlackjack"])
+        self.assertIn("game=blackjack&mode=batch&engine=v2&", self.out["batchBlackjackNative"])
 
     def test_legacy_war_link_keeps_its_old_defaults(self):
         legacy = self.out["legacy"]
@@ -78,8 +80,18 @@ class WebHelpersTest(unittest.TestCase):
     def test_blackjack_and_batch_links_never_get_the_legacy_defaults(self):
         for name, config in self.out["modern"].items():
             with self.subTest(link=name):
-                self.assertNotIn("engine", config)
                 self.assertNotIn("maxRounds", config)
+        modern = self.out["modern"]
+        self.assertNotIn("engine", modern["warBatch"])
+        self.assertNotIn("engine", modern["blackjackBatch"])
+        self.assertNotIn("engine", modern["blackjackPrefill"])
+        self.assertEqual(modern["blackjackV2"]["engine"], "v2")
+
+    def test_blackjack_links_from_before_the_rust_core_replay_on_the_server(self):
+        # Every Blackjack link was written by the Python engine until
+        # Blackjack ran on the Rust core, and none of them says engine=.
+        self.assertEqual(self.out["modern"]["blackjack"]["engine"], "v1")
+        self.assertNotIn("engine=", self.out["serverBlackjack"])
 
     # ------------------------------------------------------------- banner
 

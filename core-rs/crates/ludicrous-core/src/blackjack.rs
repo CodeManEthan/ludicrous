@@ -401,32 +401,11 @@ pub struct BlackjackGame<R: GameRng = Xoshiro256ss, S: EventSink = NullSink> {
     ev_bankrolls: Vec<i64>,
 }
 
-impl<R: GameRng + Clone, S: EventSink + Clone> Clone for BlackjackGame<R, S> {
+impl<R: GameRng, S: EventSink + Clone> Clone for BlackjackGame<R, S> {
+    /// Between rounds only: scratch carries nothing from one round to the
+    /// next, so a clone starts with empty scratch.
     fn clone(&self) -> Self {
-        BlackjackGame {
-            cfg: self.cfg.clone(),
-            seed: self.seed,
-            rng: self.rng.clone(),
-            sink: self.sink.clone(),
-            seat_strategy: self.seat_strategy.clone(),
-            seat_names: self.seat_names.clone(),
-            stats: self.stats.clone(),
-            shoe: self.shoe.clone(),
-            reshuffle_at: self.reshuffle_at,
-            round: self.round,
-            is_over: self.is_over,
-            started: self.started,
-            winner: self.winner,
-            reshuffles: self.reshuffles,
-            midround_reshuffles: self.midround_reshuffles,
-            in_round: false,
-            // Scratch carries nothing between rounds; a clone starts clean.
-            hands: Vec::new(),
-            dealer: Vec::new(),
-            naturals: Vec::new(),
-            ev_ids: Vec::new(),
-            ev_bankrolls: Vec::new(),
-        }
+        self.clone_with_sink(self.sink.clone())
     }
 }
 
@@ -883,6 +862,44 @@ impl<R: GameRng, S: EventSink> BlackjackGame<R, S> {
             self.play_round();
         }
         self.round - before
+    }
+
+    /// The same game between rounds, reporting to a different sink. This is
+    /// the browser's checkpoint: the quiet game is cloned as it runs, and a
+    /// round is rendered by cloning it onto a sink that captures one round.
+    pub fn clone_with_sink<S2: EventSink>(&self, sink: S2) -> BlackjackGame<R, S2> {
+        debug_assert!(!self.in_round);
+        BlackjackGame {
+            cfg: self.cfg.clone(),
+            seed: self.seed,
+            rng: self.rng.clone(),
+            sink,
+            seat_strategy: self.seat_strategy.clone(),
+            seat_names: self.seat_names.clone(),
+            stats: self.stats.clone(),
+            shoe: self.shoe.clone(),
+            reshuffle_at: self.reshuffle_at,
+            round: self.round,
+            is_over: self.is_over,
+            started: self.started,
+            winner: self.winner,
+            reshuffles: self.reshuffles,
+            midround_reshuffles: self.midround_reshuffles,
+            in_round: false,
+            hands: Vec::new(),
+            dealer: Vec::new(),
+            naturals: Vec::new(),
+            ev_ids: Vec::new(),
+            ev_bankrolls: Vec::new(),
+        }
+    }
+
+    /// Bytes a `clone_with_sink` copy holds, roughly: the shoe and the seats.
+    pub fn snapshot_bytes(&self) -> usize {
+        self.shoe.capacity()
+            + self.stats.len() * core::mem::size_of::<SeatStats>()
+            + self.seat_strategy.len() * (core::mem::size_of::<Strategy>() + 16)
+            + 256
     }
 
     // ---------------------------------------------------------- inspection

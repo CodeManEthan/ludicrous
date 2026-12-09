@@ -7,17 +7,43 @@ import io
 import json
 import multiprocessing
 import socket
+import sys
 import threading
 import time
 import unittest
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 import server
 from engine import batch
 from engine.batch import BatchCancelled, _parallel, _run_one
+from engine.blackjack import BlackjackGame
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "core-rs" / "oracle"))
+from v2_rng_reference import Xoshiro256ss  # noqa: E402
 
 
-class TestBlackjackBudget(unittest.TestCase):
+@contextlib.contextmanager
+def without_native_runner():
+    """Run the server as if bin/lud-batch were missing: the Python fallback."""
+    saved = server.NATIVE_BATCH
+    server.NATIVE_BATCH = Path(__file__).with_name("no-such-lud-batch")
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            yield
+    finally:
+        server.NATIVE_BATCH = saved
+
+
+class PythonFallback(unittest.TestCase):
+    """A test case that runs every test without the native runner."""
+
+    def run(self, result=None):
+        with without_native_runner():
+            return super().run(result)
+
+
+class TestBlackjackBudget(PythonFallback):
     def test_refuses_over_budget_and_names_what_fits(self):
         config = {"game": "blackjack", "players": 200, "rounds": 100, "games": 1000}
         with self.assertRaises(ValueError) as caught:
@@ -51,6 +77,80 @@ class TestBlackjackBudget(unittest.TestCase):
     def test_refuses_201_seats(self):
         with self.assertRaisesRegex(ValueError, "seats must be between 1 and 200"):
             server.run_batch_api({"game": "blackjack", "players": 201, "games": 1})
+
+    def test_python_rows_say_v1(self):
+        result = server.run_batch_api({"game": "blackjack", "players": 2, "rounds": 5,
+                                       "games": 3, "seed": 1})
+        self.assertEqual(result["engine"], "v1")
+
+
+@unittest.skipUnless(server.native_available(), "bin/lud-batch is not built")
+class TestNativeBlackjackBatch(unittest.TestCase):
+    """Blackjack batches on bin/lud-batch: the Rust core, v2 seeds."""
+
+    def python_v2_row(self, seats, decks, rounds, strategies, seed):
+        """The row engine/batch.py would write for this session, played by the
+        Python engine on the v2 random source (the independent Python
+        reference in core-rs/oracle)."""
+        game = BlackjackGame(seats, decks, rounds, strategies=strategies, seed=seed,
+                             record_events=False)
+        game.rng = Xoshiro256ss(seed)
+        game.run()
+        return {
+            "seed": seed,
+            "net": round(sum(s.bankroll for s in game.seats.values()), 1),
+            "per_strategy": {
+                name: {"hands": entry["hands"], "net": entry["net"], "wins": 0}
+                for name, entry in game.per_strategy().items()
+            },
+            "best_seat": round(max(s.bankroll for s in game.seats.values()), 1),
+            "worst_seat": round(min(s.bankroll for s in game.seats.values()), 1),
+        }
+
+    def test_rows_and_aggregate_match_the_python_engine_on_v2_seeds(self):
+        strategies = ["basic", "never-bust", "hit-below-17"]
+        for seats, decks, rounds, games, base in ((1, 1, 200, 12, 0), (7, 6, 100, 30, 500),
+                                                  (200, 16, 10, 6, 9)):
+            with self.subTest(seats=seats, decks=decks):
+                result = server.run_batch_api({
+                    "game": "blackjack", "players": seats, "decks": decks, "rounds": rounds,
+                    "games": games, "strategies": strategies, "seed": base})
+                self.assertEqual(result["engine"], "v2")
+                rows = [self.python_v2_row(seats, decks, rounds, strategies, seed)
+                        for seed in range(base, base + games)]
+                self.assertEqual(result["games"], rows)
+                want = batch.summarize_blackjack_batch(rows)
+                got = result["aggregate"]
+                for key in ("games", "hands", "net", "per_strategy", "worst", "best"):
+                    self.assertEqual(got[key], want[key], key)
+                self.assertAlmostEqual(got["ev"], want["ev"], places=12)
+                for key in ("min", "max", "mean", "stdev"):
+                    self.assertAlmostEqual(got["session_net"][key], want["session_net"][key],
+                                           places=9)
+                self.assertEqual(result["config"], {
+                    "players": seats, "decks": decks, "rounds": rounds, "games": games,
+                    "strategies": strategies, "base_seed": base})
+
+    def test_seats_up_to_1000(self):
+        result = server.run_batch_api({"game": "blackjack", "players": 1000, "decks": 77,
+                                       "rounds": 5, "games": 4, "seed": 3})
+        self.assertEqual(result["aggregate"]["hands"], 1000 * 5 * 4)
+        with self.assertRaisesRegex(ValueError, "seats must be between 1 and 1000"):
+            server.run_batch_api({"game": "blackjack", "players": 1001, "decks": 100, "games": 1})
+        with self.assertRaisesRegex(ValueError, "76 deck\\(s\\) is not enough shoe for 1000 seats"):
+            server.run_batch_api({"game": "blackjack", "players": 1000, "decks": 76, "games": 1})
+        with self.assertRaisesRegex(ValueError, "unknown strategy"):
+            server.run_batch_api({"game": "blackjack", "strategies": ["nope"], "games": 1})
+
+    def test_native_budget(self):
+        config = {"game": "blackjack", "players": 1000, "decks": 77, "rounds": 10000,
+                  "games": 51}
+        with self.assertRaises(ValueError) as caught:
+            server.run_batch_api(config)
+        message = str(caught.exception)
+        self.assertIn("about 510.0 million hands", message)
+        self.assertIn("the budget is 500 million", message)
+        self.assertIn("up to 50 games fit", message)
 
 
 class TestWarBudget(unittest.TestCase):
@@ -134,7 +234,7 @@ class JoiningServer(ThreadingHTTPServer):
     block_on_close = True
 
 
-class TestHandler(unittest.TestCase):
+class TestHandler(PythonFallback):
     def setUp(self):
         self.httpd = JoiningServer(("127.0.0.1", 0), QuietHandler)
         self.port = self.httpd.server_address[1]

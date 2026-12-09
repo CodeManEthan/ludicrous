@@ -277,10 +277,11 @@
 
       <h3>Blackjack</h3>
       <p>
-        Up to 200 seats against one dealer (dealer stands on soft 17, blackjack pays
+        Up to 1,000 seats against one dealer (dealer stands on soft 17, blackjack pays
         3:2, doubling and splitting allowed). Each seat plays a fixed strategy, given
         out round-robin from the ones you pick. Bankrolls are in units, one unit
-        being one bet.
+        being one bet. A browser without WebAssembly plays Blackjack on the server,
+        which seats up to 200.
       </p>
       <ul>
         <li><b>Basic strategy</b>: the standard chart. Hit, stand, double or split
@@ -317,13 +318,14 @@
 
       <h3>How it works</h3>
       <p>
-        War runs in your browser: the engine is written in Rust and compiled to
-        WebAssembly, and it runs in a background worker. It simulates the whole
-        game once, keeps snapshots along the way, and rebuilds any round from the
-        nearest snapshot, so scrubbing a hundred-million-round game is instant.
-        Blackjack and Batch run on the server: Blackjack on the Python engine,
-        War batches on the same Rust core built as a native program across every
-        CPU core. Every game is seeded, so the same seed replays the same game.
+        War and Blackjack run in your browser: the engine is written in Rust and
+        compiled to WebAssembly, and it runs in a background worker. It simulates
+        the whole game once, keeps snapshots along the way, and rebuilds any round
+        from the nearest snapshot, so scrubbing a hundred-million-round game is
+        instant. Batches run on the server, on the same Rust core built as a native
+        program across every CPU core. The original Python engine is the reference
+        the Rust core is tested against, and it still plays older links. Every
+        game is seeded, so the same seed replays the same game.
       </p>
       <p class="about-links">
         <a href="https://github.com/CodeManEthan/ludicrous" target="_blank" rel="noopener">Source on GitHub</a> ·

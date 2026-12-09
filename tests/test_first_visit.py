@@ -79,11 +79,14 @@ class FirstVisitTest(unittest.TestCase):
         self.assertEqual(runs["warSingleExact"]["workers"], 1)
 
     def test_budget_matches_the_server(self):
-        self.assertEqual(self.out["budget"], server.BJ_HAND_BUDGET)
+        # The page checks the native runner's budget, the one a server with
+        # bin/lud-batch applies.
+        self.assertEqual(self.out["budget"], server.BJ_NATIVE_HAND_BUDGET)
         for case in self.out["budgetMessages"]:
             with self.subTest(**{k: case[k] for k in ("seats", "rounds", "games")}):
                 try:
-                    server.check_blackjack_budget(case["seats"], case["rounds"], case["games"])
+                    server.check_blackjack_budget(case["seats"], case["rounds"], case["games"],
+                                                  server.BJ_NATIVE_HAND_BUDGET)
                     expected = None
                 except ValueError as error:
                     expected = str(error)
@@ -94,7 +97,7 @@ class FirstVisitTest(unittest.TestCase):
         over = runs["bjBatchOver"]
         self.assertEqual(over["sent"], [])
         with self.assertRaises(ValueError) as caught:
-            server.check_blackjack_budget(200, 100, 1000)
+            server.check_blackjack_budget(1000, 10000, 51, server.BJ_NATIVE_HAND_BUDGET)
         self.assertEqual(over["error"], str(caught.exception))
         self.assertEqual(runs["bjBatchFits"]["error"], "")
         self.assertEqual(len(runs["bjBatchFits"]["sent"]), 1)
@@ -104,6 +107,8 @@ class FirstVisitTest(unittest.TestCase):
         self.assertIsNone(preset["msg"])
         self.assertEqual(len(preset["strategies"]), 5)
         server.check_blackjack_budget(preset["players"], preset["rounds"], preset["games"])
+        server.check_blackjack_budget(preset["players"], preset["rounds"], preset["games"],
+                                      server.BJ_NATIVE_HAND_BUDGET)
 
 
 if __name__ == "__main__":

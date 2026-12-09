@@ -80,8 +80,9 @@ out.captions = Object.fromEntries([[1000, 20], [1000, 256], [4, 1], [6, 3], [51,
   .map(([p, d]) => [`${p}:${d}`, t.seatBiasCaption(p, d)]));
 
 out.budget = t.budget;
-const cases = [[200, 100, 1000], [200, 100, 500], [200, 100, 501], [10, 100, 10000], [41, 250, 1000],
-  [67, 150, 1000], [1, 10000, 1001], [200, 10000, 10000], [7, 333, 4291]];
+const cases = [[200, 100, 1000], [1000, 10000, 50], [1000, 10000, 51], [10, 100, 10000], [41, 250, 1000],
+  [67, 1500, 10000], [1, 10000, 10000], [1000, 10000, 10000], [7, 9999, 7144], [7, 9999, 7145],
+  [999, 9973, 51]];
 out.budgetMessages = cases.map(([s, r, g]) => ({ seats: s, rounds: r, games: g, msg: t.blackjackBudgetProblem(s, r, g) }));
 const sd = t.presets.showdown;
 out.showdown = { ...sd, strategies: [...sd.strategies], msg: t.blackjackBudgetProblem(sd.players, sd.rounds, sd.games) };
@@ -105,7 +106,7 @@ out.runs = {
   warSingleShort: attempt("war", "single", { "#players": 521, "#decks": 10 }),
   warSingleExact: attempt("war", "single", { "#players": 520, "#decks": 10 }),
   warBatchShort: attempt("war", "batch", { "#players": 1000, "#decks": 19, "#games": 10 }),
-  bjBatchOver: attempt("blackjack", "batch", { "#players": 200, "#decks": 6, "#rounds": 100, "#games": 1000 }),
-  bjBatchFits: attempt("blackjack", "batch", { "#players": 200, "#decks": 6, "#rounds": 100, "#games": 500 }),
+  bjBatchOver: attempt("blackjack", "batch", { "#players": 1000, "#decks": 77, "#rounds": 10000, "#games": 51 }),
+  bjBatchFits: attempt("blackjack", "batch", { "#players": 1000, "#decks": 77, "#rounds": 10000, "#games": 50 }),
 };
 process.stdout.write(JSON.stringify(out));

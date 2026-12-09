@@ -34,9 +34,16 @@ const STRATEGY_TIPS = {
 };
 
 // Most hands one Blackjack batch may ask for, counted as seats x rounds x
-// games. The server refuses anything bigger (BJ_HAND_BUDGET in server.py);
-// the page checks the same number before sending, so the refusal is instant.
-const BJ_HAND_BUDGET = 10_000_000;
+// games, when it runs on the native Rust runner. The server refuses anything
+// bigger (BJ_NATIVE_HAND_BUDGET in server.py); the page checks the same number
+// before sending, so the refusal is instant. A server without the native
+// runner uses its smaller Python budget and says so itself.
+const BJ_HAND_BUDGET = 500_000_000;
+
+// Blackjack on the Rust core (the in-browser engine and the native batch
+// runner) seats up to this many; the Python server engine seats 200
+// (server.py MAX_BJ_SEATS and PY_MAX_PLAYERS).
+const BJ_MAX_SEATS = 1000;
 
 // The showcase game: what "Simulate a game" in the welcome popup plays, and
 // the "Ludicrous War" preset. Its deck count is the most decks, among the
@@ -344,11 +351,12 @@ function finalError(message) {
 
 // Which engine a click on Simulate should use. The URL wins for the run it
 // came with (so an old share link — no engine param — still replays through
-// the server, byte for byte as before); everything else prefers v2.
+// the server, byte for byte as before); everything else prefers v2. Both
+// games run single games on v2; batches run where the server runs them.
 function pickEngine() {
   const forced = urlEngine;
   urlEngine = null;
-  if (gameType !== "war" || mode !== "single") return "v1";
+  if (mode !== "single") return "v1";
   if (!v2Available()) return "v1";
   return forced === null || forced === "v2" ? "v2" : "v1";
 }
@@ -537,6 +545,14 @@ function warDealProblem(players, decks) {
   return decks * 52 < players ? NOT_ENOUGH_CARDS : null;
 }
 
+// A Blackjack shoe has to hold four cards for every seat and the dealer.
+// The engines refuse a smaller one with these words (engine/blackjack.py).
+function blackjackShoeProblem(seats, decks) {
+  return decks * 52 < (seats + 1) * 4
+    ? `${decks} deck(s) is not enough shoe for ${seats} seats`
+    : null;
+}
+
 // "≈ 13 cards each" next to Players/Decks.
 function cardsHintText(players, decks) {
   if (!(players >= 1) || !(decks >= 1)) return "";
@@ -668,12 +684,109 @@ async function simulateV2(typedSeed) {
   });
 }
 
+// A Blackjack session on the Rust core, in the worker. Like War's v2 path it
+// never posts to /api/simulate: the worker plays the session once, keeps
+// checkpoints, and rebuilds each round on demand, so the page holds the chart
+// and the summary but never an event log.
+async function simulateBlackjackV2(typedSeed) {
+  const seats = Number($("#players").value);
+  const decks = Number($("#decks").value);
+  const rounds = Number($("#rounds").value);
+  const strategies = selectedStrategies();
+  const seed = typedSeed === null ? Math.floor(Math.random() * 1e9) : typedSeed;
+
+  pause();
+  const problem = blackjackShoeProblem(seats, decks);
+  if (problem) throw finalError(problem);
+  loadingAbort = new AbortController();
+  showLoading(
+    `Dealing ${fmt.format(rounds)} rounds of blackjack — ${fmt.format(seats)} ` +
+    `seat${seats === 1 ? "" : "s"}, ${fmt.format(decks)} deck${decks === 1 ? "" : "s"}`);
+  const request = v2Send(
+    { type: "bjPrepare", seats, decks, rounds, strategies, seed, sampleRounds: chartSampleRounds(rounds) },
+    (p) => updateLoadingProgress(p.rounds, rounds, "rounds"));
+  const onAbort = () => v2Send({ type: "cancel", target: request.requestId });
+  loadingAbort.signal.addEventListener("abort", onAbort);
+  let result;
+  try {
+    result = await request;
+  } catch (error) {
+    if (error.message === "canceled") throw finalError("Simulation canceled.");
+    throw finalError(error.message);
+  } finally {
+    loadingAbort.signal.removeEventListener("abort", onAbort);
+    hideLoading();
+  }
+  console.info(
+    `[ludicrous] v2 blackjack prepare: ${fmt.format(result.rounds)} rounds x ` +
+    `${fmt.format(result.numSeats)} seats in ${result.prepareMs.toFixed(1)} ms · ` +
+    `${fmt.format(result.checkpoints)} checkpoints every ` +
+    `${fmt.format(result.checkpointInterval)} rounds ` +
+    `(${(result.checkpointBytes / 1048576).toFixed(2)} MB) · wasm memory ` +
+    `${((result.wasmMemoryBytes || 0) / 1048576).toFixed(1)} MB`);
+  state = buildV2BlackjackState(result);
+  state.prepareMs = result.prepareMs;
+  activate();
+  writeRunUrl({
+    game: "blackjack", mode: "single", engine: "v2", players: seats, decks, rounds,
+    strategies, seed,
+  });
+}
+
+// The state prepareBlackjack() builds from a server response, built from the
+// worker's reply instead: the same summary, names, strategies, stats and
+// chart, and no perRound (rounds come from the worker as they are shown).
+function buildV2BlackjackState(result) {
+  const summary = result.summary;
+  const seats = result.numSeats;
+  const xs = Array.from(result.chartRounds);
+  const series = {};
+  for (let s = 0; s < seats; s++) {
+    const row = new Array(xs.length);
+    for (let k = 0; k < xs.length; k++) row[k] = result.chartSeries[k * seats + s] / 2;
+    series[s + 1] = row;
+  }
+  const names = {};
+  const strategies = {};
+  for (const [sid, seat] of Object.entries(summary.seats)) {
+    names[sid] = seat.name;
+    strategies[sid] = seat.strategy;
+  }
+  const s = {
+    game: "blackjack",
+    mode: "full",
+    engine: "v2",
+    summary,
+    rounds: summary.rounds,
+    standings: summary.standings,
+    names,
+    strategies,
+    stats: null,
+    chartData: { rounds: xs, series },
+  };
+  const all = Object.values(summary.seats);
+  s.stats = {
+    hands: all.reduce((a, x) => a + x.hands, 0),
+    net: Math.round(all.reduce((a, x) => a + x.bankroll, 0) * 10) / 10,
+    blackjacks: all.reduce((a, x) => a + x.blackjacks, 0),
+    busts: all.reduce((a, x) => a + x.busts, 0),
+    splits: all.reduce((a, x) => a + x.splits, 0),
+  };
+  s.chartRange = bankrollChartRange(series);
+  return s;
+}
+
 // One round, reconstructed in the worker. Only one request is ever in
 // flight: a scrub that outruns the engine collapses to its latest position
 // instead of queueing a frame per mousemove.
+function paintV2Round(round, view) {
+  if (state.game === "blackjack") paintBlackjackRound(round, view);
+  else paintWarRound(round, view, view ? view.wins : {});
+}
+
 function requestV2Round(round) {
   if (round === 0) {
-    paintWarRound(0, null, {});
+    paintV2Round(0, null);
     return;
   }
   if (v2RoundInFlight) {
@@ -687,7 +800,7 @@ function requestV2Round(round) {
       v2RoundInFlight = false;
       if (gen !== loadGen) return;
       const view = json === "null" ? null : JSON.parse(json);
-      if (got === current) paintWarRound(got, view, view ? view.wins : {});
+      if (got === current) paintV2Round(got, view);
       const queued = v2RoundQueued;
       v2RoundQueued = null;
       if (queued !== null && queued !== got) requestV2Round(queued);
@@ -722,11 +835,12 @@ function setGameType(next) {
   $("#gameSel").value = next;
   if (next === "blackjack") {
     $("#decks").value = 6;
-    // Blackjack runs on the Python server engine, which seats at most 200
-    // (server.py PY_MAX_PLAYERS); only War has the Rust core that takes 1,000.
+    // The Rust core seats 1,000 (in the browser and in native batches). A
+    // single game the server plays on Python seats 200, and the server says
+    // so if a browser without WebAssembly asks for more.
     $("#players").min = 1;
-    $("#players").max = 200;
-    $("#players").title = "1–200";
+    $("#players").max = BJ_MAX_SEATS;
+    $("#players").title = `1–${BJ_MAX_SEATS}`;
     $("#players").value = Math.min(Number($("#players").value), 8) || 4;
   } else {
     $("#decks").value = 3;
@@ -804,8 +918,12 @@ async function simulate(event) {
   event.preventDefault();
   hideBatchHint();
   if (mode === "batch") return runBatch();
-  if (gameType === "war") {
-    const problem = warDealProblem(Number($("#players").value), Number($("#decks").value));
+  {
+    const players = Number($("#players").value);
+    const decks = Number($("#decks").value);
+    const problem = gameType === "war"
+      ? warDealProblem(players, decks)
+      : blackjackShoeProblem(players, decks);
     if (problem) {
       playOnLoad = false;
       replaceUrlNext = false;
@@ -821,7 +939,8 @@ async function simulate(event) {
   try {
     if (engine === "v2") {
       try {
-        await simulateV2(typedSeed);
+        if (gameType === "blackjack") await simulateBlackjackV2(typedSeed);
+        else await simulateV2(typedSeed);
         return;
       } catch (error) {
         if (error.v2Final) throw error;
@@ -1105,16 +1224,20 @@ function prepareBlackjack(data) {
       splits: seats.reduce((a, x) => a + (x.splits || 0), 0),
     };
   }
+  s.chartRange = bankrollChartRange(s.chartData.series);
+  return s;
+}
+
+function bankrollChartRange(series) {
   let lo = 0, hi = 1;
-  for (const values of Object.values(s.chartData.series)) {
+  for (const values of Object.values(series)) {
     for (const v of values) {
       if (v == null) continue;
       if (v < lo) lo = v;
       if (v > hi) hi = v;
     }
   }
-  s.chartRange = { yMin: lo === 0 ? 0 : Math.floor(lo * 1.1), yMax: Math.ceil(hi * 1.1) };
-  return s;
+  return { yMin: lo === 0 ? 0 : Math.floor(lo * 1.1), yMax: Math.ceil(hi * 1.1) };
 }
 
 // -------------------------------------------------------------- rendering
@@ -1739,6 +1862,9 @@ function render(round) {
   if (state.suspense && round >= state.rounds) revealResults();
   if (state.game === "blackjack") {
     renderBlackjackRound(round);
+    // In-browser sessions paint when the worker answers, like War below.
+    const banner = $("#banner");
+    banner.classList.toggle("stale", banner._round !== round);
     if (state.suspense) drawChart(); else drawOverlay();  // live axis follows the playhead
     return;
   }
@@ -1842,7 +1968,15 @@ function renderOutStrip(round) {
 const OUTCOME_LABELS = { win: "Win", blackjack: "Blackjack!", lose: "Lose", bust: "Bust", push: "Push" };
 
 function renderBlackjackRound(round) {
-  const roundData = round > 0 ? state.perRound[round] : null;
+  // As in War: v1 holds every round in memory, v2 asks the worker.
+  if (state.engine === "v2") {
+    requestV2Round(round);
+    return;
+  }
+  paintBlackjackRound(round, round > 0 ? state.perRound[round] : null);
+}
+
+function paintBlackjackRound(round, roundData) {
   const dealerCards = $("#dealerCards");
   const dealerTotal = $("#dealerTotal");
   if (!roundData) {
@@ -1883,7 +2017,10 @@ function renderBlackjackRound(round) {
       .join(" / ");
     meta.innerHTML = `${perHand} · ${bankroll >= 0 ? "+" : ""}${bankroll}u`;
   }
-  $("#banner").innerHTML = describeBlackjackRound(roundData, round);
+  const banner = $("#banner");
+  banner.innerHTML = describeBlackjackRound(roundData, round);
+  banner._round = round;
+  banner.classList.toggle("stale", round !== current);
 }
 
 function describeBlackjackRound(roundData, round) {
@@ -2433,7 +2570,7 @@ async function runBatch() {
     }
     // Blackjack work is hands: every seat plays every round of every game.
     const big = gameType === "blackjack"
-      ? players * rounds * games >= 2_000_000
+      ? players * rounds * games >= 100_000_000
       : games >= 2000;
     const bigNote = gameType === "blackjack"
       ? "Large batch — the server deals every hand, so this can take a while."
@@ -3394,12 +3531,14 @@ window.addEventListener("resize", () => {
 // the eliminated-player display) stay per viewer and are never in the URL.
 //
 //   War single     ?engine=v2&players=6&decks=3&max_rounds=0&names=random&seed=1&run=1
-//   Blackjack      ?game=blackjack&players=4&decks=6&rounds=100&strategies=basic,hit-below-17&seed=1&run=1
+//   Blackjack      ?game=blackjack&engine=v2&players=4&decks=6&rounds=100&strategies=basic,hit-below-17&seed=1&run=1
 //   War batch      ?mode=batch&engine=v2&players=4&decks=1&games=1000&max_rounds=0&seed=0&run=1
-//   Blackjack batch ?game=blackjack&mode=batch&players=10&decks=6&rounds=100&games=1000&strategies=…&seed=0&run=1
+//   Blackjack batch ?game=blackjack&mode=batch&engine=v2&players=10&decks=6&rounds=100&games=1000&strategies=…&seed=0&run=1
 //
-// `round=N` on a War single link jumps to that round, revealed. A War run
-// writes engine=v2 when it ran on the Rust core. A War single link with
+// `round=N` on a War single link jumps to that round, revealed. A run writes
+// engine=v2 when it ran on the Rust core. A Blackjack single link with no
+// `engine` replays on the server (v1), as every Blackjack link did before
+// Blackjack ran on the Rust core. A War single link with
 // neither `game` nor `mode` is the shape every link had before Blackjack
 // and Batch had URLs; with no `engine` it replays on the server (v1), and
 // with no max_rounds under the old 1M cap, exactly as it did when written.
@@ -3415,7 +3554,7 @@ function runQuery(config) {
   const q = new URLSearchParams();
   if (!war) q.set("game", "blackjack");
   if (batch) q.set("mode", "batch");
-  if (war && config.engine === "v2") q.set("engine", "v2");
+  if (config.engine === "v2") q.set("engine", "v2");
   q.set("players", config.players);
   q.set("decks", config.decks);
   if (!war) q.set("rounds", config.rounds);
@@ -3453,10 +3592,11 @@ function configFromQuery(params) {
     const n = Number(params.get(key));
     return Number.isFinite(n) ? n : undefined;
   };
-  if (config.game === "war") {
-    if (params.has("engine")) config.engine = params.get("engine") === "v2" ? "v2" : "v1";
-    else if (legacy && run) config.engine = "v1";
-  }
+  if (params.has("engine")) config.engine = params.get("engine") === "v2" ? "v2" : "v1";
+  else if (config.game === "war" && legacy && run) config.engine = "v1";
+  // Blackjack single games ran on the server before they ran in the browser,
+  // so a Blackjack link without engine=v2 replays on the server, as written.
+  else if (config.game === "blackjack" && config.mode === "single" && run) config.engine = "v1";
   for (const [key, field] of [["players", "players"], ["decks", "decks"], ["rounds", "rounds"],
     ["games", "games"], ["max_rounds", "maxRounds"]]) {
     const n = num(key);
@@ -3484,11 +3624,11 @@ function serverRunConfig(payload, summary) {
     game: payload.game, mode: "single", players: payload.players, decks: payload.decks,
     seed: summary.seed,
   };
+  config.engine = "v1";
   if (payload.game === "blackjack") {
     config.rounds = payload.rounds;
     config.strategies = [...payload.strategies];
   } else {
-    config.engine = "v1";
     config.maxRounds = payload.max_rounds;
     config.names = payload.names;
   }
@@ -3506,8 +3646,8 @@ function batchRunConfig(payload, data) {
     config.strategies = [...payload.strategies];
   } else {
     config.maxRounds = payload.max_rounds;
-    if (data.engine === "v2") config.engine = "v2";
   }
+  if (data.engine === "v2") config.engine = "v2";
   return config;
 }
 
@@ -3530,9 +3670,9 @@ function writeRunUrl(config) {
 function applyRunConfig(config) {
   setGameType(config.game);
   setMode(config.mode);
-  // Only a War single game chooses its engine; a batch runs where the
-  // server runs it.
-  urlEngine = config.game === "war" && config.mode === "single" ? config.engine ?? null : null;
+  // Only a single game chooses its engine; a batch runs where the server
+  // runs it.
+  urlEngine = config.mode === "single" ? config.engine ?? null : null;
   if (config.players !== undefined) $("#players").value = config.players;
   if (config.decks !== undefined) $("#decks").value = config.decks;
   if (config.rounds !== undefined) $("#rounds").value = config.rounds;

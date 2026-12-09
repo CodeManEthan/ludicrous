@@ -13,8 +13,10 @@ use ludicrous_core::war::{Config, Summary, WarGame};
 use ludicrous_core::Xoshiro256ss;
 use wasm_bindgen::prelude::*;
 
+pub mod blackjack;
 pub mod prepared;
 
+pub use blackjack::{blackjack_prepare, BlackjackPrepareJob, BlackjackPrepared};
 pub use prepared::{prepare, WarPrepareJob, WarPrepared};
 
 type Game = WarGame<Xoshiro256ss, NullSink>;
