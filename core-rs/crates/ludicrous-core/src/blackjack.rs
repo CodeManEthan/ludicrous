@@ -190,7 +190,11 @@ fn basic(hand: &[u8], dealer_up: u32, can_double: bool, can_split: bool) -> Acti
             if (3..=6).contains(&dealer_up) {
                 return if can_double { Double } else { Stand };
             }
-            return if matches!(dealer_up, 2 | 7 | 8) { Stand } else { Hit };
+            return if matches!(dealer_up, 2 | 7 | 8) {
+                Stand
+            } else {
+                Hit
+            };
         }
         if can_double {
             if (total == 13 || total == 14) && (dealer_up == 5 || dealer_up == 6) {
@@ -212,7 +216,11 @@ fn basic(hand: &[u8], dealer_up: u32, can_double: bool, can_split: bool) -> Acti
         return if dealer_up <= 6 { Stand } else { Hit };
     }
     if total == 12 {
-        return if (4..=6).contains(&dealer_up) { Stand } else { Hit };
+        return if (4..=6).contains(&dealer_up) {
+            Stand
+        } else {
+            Hit
+        };
     }
     if can_double {
         if total == 11 && dealer_up <= 10 {
@@ -422,8 +430,9 @@ impl<R: GameRng, S: EventSink> BlackjackGame<R, S> {
         }
         cfg.validate().expect("invalid Blackjack config");
         let n = cfg.num_seats as usize;
-        let seat_strategy: Vec<Strategy> =
-            (0..n).map(|i| cfg.strategies[i % cfg.strategies.len()]).collect();
+        let seat_strategy: Vec<Strategy> = (0..n)
+            .map(|i| cfg.strategies[i % cfg.strategies.len()])
+            .collect();
         let seat_names = seat_strategy.iter().map(|s| s.name()).collect();
         let reshuffle_at = cfg.reshuffle_at();
         BlackjackGame {
@@ -575,7 +584,9 @@ impl<R: GameRng, S: EventSink> BlackjackGame<R, S> {
 
         // Fresh hands: one empty hand per seat, scratch reused.
         if self.hands.len() != n {
-            self.hands = (0..n).map(|_| Vec::with_capacity(MAX_SPLIT_HANDS)).collect();
+            self.hands = (0..n)
+                .map(|_| Vec::with_capacity(MAX_SPLIT_HANDS))
+                .collect();
         }
         for seat_hands in self.hands.iter_mut() {
             seat_hands.truncate(1);

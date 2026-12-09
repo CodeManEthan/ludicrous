@@ -205,7 +205,11 @@ impl Crc32 {
         for (i, t) in table.iter_mut().enumerate() {
             let mut c = i as u32;
             for _ in 0..8 {
-                c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+                c = if c & 1 != 0 {
+                    0xEDB8_8320 ^ (c >> 1)
+                } else {
+                    c >> 1
+                };
             }
             *t = c;
         }
@@ -444,14 +448,54 @@ fn check_row<R: GameRng>(row: &J, rng: R, census: &mut Census) {
     let col = |f: &dyn Fn(&ludicrous_core::blackjack::SeatStats) -> i64| -> Vec<i64> {
         s.seats.iter().map(f).collect()
     };
-    assert_eq!(col(&|x| x.bankroll_half), row.get("bankroll_half").ints(), "bankrolls {}", at);
-    assert_eq!(col(&|x| x.hands as i64), row.get("hands").ints(), "hands {}", at);
-    assert_eq!(col(&|x| x.wins as i64), row.get("wins").ints(), "wins {}", at);
-    assert_eq!(col(&|x| x.losses as i64), row.get("losses").ints(), "losses {}", at);
-    assert_eq!(col(&|x| x.pushes as i64), row.get("pushes").ints(), "pushes {}", at);
-    assert_eq!(col(&|x| x.blackjacks as i64), row.get("blackjacks").ints(), "blackjacks {}", at);
-    assert_eq!(col(&|x| x.busts as i64), row.get("busts").ints(), "busts {}", at);
-    assert_eq!(col(&|x| x.splits as i64), row.get("splits").ints(), "splits {}", at);
+    assert_eq!(
+        col(&|x| x.bankroll_half),
+        row.get("bankroll_half").ints(),
+        "bankrolls {}",
+        at
+    );
+    assert_eq!(
+        col(&|x| x.hands as i64),
+        row.get("hands").ints(),
+        "hands {}",
+        at
+    );
+    assert_eq!(
+        col(&|x| x.wins as i64),
+        row.get("wins").ints(),
+        "wins {}",
+        at
+    );
+    assert_eq!(
+        col(&|x| x.losses as i64),
+        row.get("losses").ints(),
+        "losses {}",
+        at
+    );
+    assert_eq!(
+        col(&|x| x.pushes as i64),
+        row.get("pushes").ints(),
+        "pushes {}",
+        at
+    );
+    assert_eq!(
+        col(&|x| x.blackjacks as i64),
+        row.get("blackjacks").ints(),
+        "blackjacks {}",
+        at
+    );
+    assert_eq!(
+        col(&|x| x.busts as i64),
+        row.get("busts").ints(),
+        "busts {}",
+        at
+    );
+    assert_eq!(
+        col(&|x| x.splits as i64),
+        row.get("splits").ints(),
+        "splits {}",
+        at
+    );
 
     let want = row.get("per_strategy").arr();
     assert_eq!(s.per_strategy.len(), want.len(), "per_strategy {}", at);
@@ -461,22 +505,52 @@ fn check_row<R: GameRng>(row: &J, rng: R, census: &mut Census) {
         assert_eq!(got.hands as i64, w[1].i(), "per_strategy hands {}", at);
         assert_eq!(got.net_half, w[2].i(), "per_strategy net {}", at);
         assert_eq!(got.seats as i64, w[3].i(), "per_strategy seats {}", at);
-        assert_eq!(got.ev().to_bits(), w[4].f().to_bits(), "per_strategy ev {}", at);
+        assert_eq!(
+            got.ev().to_bits(),
+            w[4].f().to_bits(),
+            "per_strategy ev {}",
+            at
+        );
     }
 
-    assert_eq!(s.reshuffles as i64, row.get("reshuffles").i(), "reshuffles {}", at);
+    assert_eq!(
+        s.reshuffles as i64,
+        row.get("reshuffles").i(),
+        "reshuffles {}",
+        at
+    );
     assert_eq!(
         s.midround_reshuffles as i64,
         row.get("midround_reshuffles").i(),
         "midround reshuffles {}",
         at
     );
-    assert_eq!(g.shoe_len() as i64, row.get("shoe_left").i(), "shoe left {}", at);
+    assert_eq!(
+        g.shoe_len() as i64,
+        row.get("shoe_left").i(),
+        "shoe left {}",
+        at
+    );
 
     let sink = &g.sink;
-    assert_eq!(sink.events as i64, row.get("events").i(), "event count {}", at);
-    assert_eq!(sink.bytes as i64, row.get("event_bytes").i(), "event bytes {}", at);
-    assert_eq!(sink.crc.crc as i64, row.get("event_crc32").i(), "event crc32 {}", at);
+    assert_eq!(
+        sink.events as i64,
+        row.get("events").i(),
+        "event count {}",
+        at
+    );
+    assert_eq!(
+        sink.bytes as i64,
+        row.get("event_bytes").i(),
+        "event bytes {}",
+        at
+    );
+    assert_eq!(
+        sink.crc.crc as i64,
+        row.get("event_crc32").i(),
+        "event crc32 {}",
+        at
+    );
     assert_eq!(
         sink.census.dealer_soft17_stands as i64,
         row.get("dealer_soft17_stands").i(),
@@ -532,12 +606,26 @@ fn blackjack_matches_the_python_engine_session_for_session() {
     println!("{:#?}", census);
 
     for rng in ["cpython", "v2"] {
-        assert!(by_rng.get(rng).copied().unwrap_or(0) >= 400, "too few {} sessions", rng);
+        assert!(
+            by_rng.get(rng).copied().unwrap_or(0) >= 400,
+            "too few {} sessions",
+            rng
+        );
     }
     for seats in [1u64, 7, 200, 1000] {
-        assert!(seat_sizes.contains_key(&seats), "no {}-seat sessions", seats);
+        assert!(
+            seat_sizes.contains_key(&seats),
+            "no {}-seat sessions",
+            seats
+        );
     }
-    for name in ["basic", "never-bust", "hit-below-15", "hit-below-16", "hit-below-17"] {
+    for name in [
+        "basic",
+        "never-bust",
+        "hit-below-15",
+        "hit-below-16",
+        "hit-below-17",
+    ] {
         assert!(mixes.contains_key(name), "{} never played alone", name);
     }
     let checks: [(&str, u64); 16] = [

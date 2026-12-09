@@ -105,7 +105,10 @@ pub fn summary_json(s: &Summary) -> String {
         if i > 0 {
             out.push_str(", ");
         }
-        out.push_str(&format!("\"{}\": {{\"hands\": {}, \"net\": ", t.name, t.hands));
+        out.push_str(&format!(
+            "\"{}\": {{\"hands\": {}, \"net\": ",
+            t.name, t.hands
+        ));
         push_half_units(&mut out, t.net_half);
         // No "ev": printing a float would link the float formatter into the
         // bundle for one number per strategy. The page divides net by hands.
@@ -273,7 +276,11 @@ impl RoundCapture {
             }
             out.push_str("{\"card\":");
             push_card(&mut out, c);
-            out.push_str(if up { ",\"faceUp\":true}" } else { ",\"faceUp\":false}" });
+            out.push_str(if up {
+                ",\"faceUp\":true}"
+            } else {
+                ",\"faceUp\":false}"
+            });
         }
         out.push_str("],\"dealerRevealed\":");
         out.push_str(if self.revealed { "true" } else { "false" });
@@ -426,7 +433,8 @@ impl BlackjackPrepareJob {
 
     fn sample(&mut self) {
         let r = self.g.round();
-        while self.next_sample < self.sample_rounds.len() && self.sample_rounds[self.next_sample] <= r
+        while self.next_sample < self.sample_rounds.len()
+            && self.sample_rounds[self.next_sample] <= r
         {
             // Rounds only move forward one at a time, so a sample round below
             // the current one was already passed; it can only be round 0 at

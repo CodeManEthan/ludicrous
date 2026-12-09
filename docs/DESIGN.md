@@ -693,8 +693,8 @@ games the server plays.
 
 | Run | Prepare | Seek | Memory |
 |---|---|---|---|
-| Blackjack, 1,000 seats, 1,000 decks, 10,000 rounds, browser | 1.55 to 1.68 s | 1.5 ms next round, up to 53 ms anywhere | 16.4 MB wasm, 22 MB JS heap |
-| War demo, 1,000 players, 256 decks (14.5M rounds), browser | 1.42 s | | 9 to 16 MB JS heap |
+| Blackjack, 1,000 seats, 1,000 decks, 10,000 rounds, browser | 1.55 to 1.82 s | 1.5 ms next round, up to 53 ms anywhere | 16.4 MB wasm, 22 MB JS heap |
+| War demo, 1,000 players, 256 decks (14.5M rounds), browser | 1.42 to 1.54 s | | 56.0 MB wasm, 16 MB JS heap |
 | Blackjack, same session, `lud-batch`, one thread | 1.2 s | | 13 MB peak RSS |
 | War demo game, `lud-batch`, one thread | 0.70 s | | 13 MB peak RSS |
 

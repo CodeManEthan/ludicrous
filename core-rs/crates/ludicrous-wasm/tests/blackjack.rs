@@ -21,7 +21,9 @@ fn views(p: &mut BlackjackPrepared) -> Vec<String> {
 }
 
 fn field<'a>(json: &'a str, key: &str) -> &'a str {
-    let at = json.find(key).unwrap_or_else(|| panic!("no {key} in {json}"));
+    let at = json
+        .find(key)
+        .unwrap_or_else(|| panic!("no {key} in {json}"));
     &json[at + key.len()..]
 }
 
@@ -35,12 +37,23 @@ fn seek_matches_sequential_playback() {
         (200, 16, 30, MIX, 2.0),
         (1000, 77, 8, "basic", 5.0),
     ] {
-        let mut walk = blackjack_prepare(seats, decks, rounds, strategies, seed, samples(rounds)).unwrap();
+        let mut walk =
+            blackjack_prepare(seats, decks, rounds, strategies, seed, samples(rounds)).unwrap();
         let sequential = views(&mut walk);
         assert_eq!(sequential.len() as u32, rounds);
 
-        let mut jump = blackjack_prepare(seats, decks, rounds, strategies, seed, samples(rounds)).unwrap();
-        let probes = [rounds, 1, rounds / 2, rounds / 3, 2, rounds - 1, rounds / 7, rounds];
+        let mut jump =
+            blackjack_prepare(seats, decks, rounds, strategies, seed, samples(rounds)).unwrap();
+        let probes = [
+            rounds,
+            1,
+            rounds / 2,
+            rounds / 3,
+            2,
+            rounds - 1,
+            rounds / 7,
+            rounds,
+        ];
         for r in probes.into_iter().filter(|&r| r >= 1 && r <= rounds) {
             assert_eq!(
                 jump.round_view(r),
@@ -56,7 +69,8 @@ fn seek_matches_sequential_playback() {
 fn stepped_job_matches_one_call() {
     for &(seats, decks, rounds, seed) in &[(5u32, 2u32, 333u32, 9f64), (1000, 300, 25, 3.0)] {
         let one = blackjack_prepare(seats, decks, rounds, MIX, seed, samples(rounds)).unwrap();
-        let mut job = BlackjackPrepareJob::new(seats, decks, rounds, MIX, seed, samples(rounds)).unwrap();
+        let mut job =
+            BlackjackPrepareJob::new(seats, decks, rounds, MIX, seed, samples(rounds)).unwrap();
         while !job.step(7) {}
         let stepped = job.finish();
         assert_eq!(one.summary_json(), stepped.summary_json());
@@ -86,7 +100,12 @@ fn chart_views_and_summary_agree() {
             let rest = field(bankrolls, &key);
             let end = rest.find([',', '}']).unwrap();
             let got: f64 = rest[..end].parse().unwrap();
-            assert_eq!(got * 2.0, series[r as usize * n + s] as f64, "round {r} seat {}", s + 1);
+            assert_eq!(
+                got * 2.0,
+                series[r as usize * n + s] as f64,
+                "round {r} seat {}",
+                s + 1
+            );
         }
     }
     let last = &series[rounds as usize * n..];
@@ -98,7 +117,11 @@ fn chart_views_and_summary_agree() {
 #[test]
 fn checkpoints_stay_inside_the_budget_at_full_size() {
     let p = blackjack_prepare(1000, 1000, 400, "basic", 1.0, vec![0, 200, 400]).unwrap();
-    assert!(p.checkpoint_bytes() <= 4 << 20, "{} bytes", p.checkpoint_bytes());
+    assert!(
+        p.checkpoint_bytes() <= 4 << 20,
+        "{} bytes",
+        p.checkpoint_bytes()
+    );
     assert!(p.checkpoint_count() >= 1);
     assert_eq!(p.chart_rounds(), vec![0, 200, 400]);
     assert_eq!(p.chart_series().len(), 3 * 1000);

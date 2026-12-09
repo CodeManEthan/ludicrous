@@ -3292,7 +3292,7 @@ const TOUR_STEPS = [
   { key: "game", title: "Pick a game",
     text: "War or Blackjack. For Blackjack you also choose the strategies the seats play." },
   { key: "size", title: "How big",
-    text: "How many players (seats, in Blackjack) and how many decks. War takes up to 1,000 of each. In War, the hint beside them says how many cards each player gets." },
+    text: "How many players (seats, in Blackjack) and how many decks. Both games take up to 1,000 of each. In War, the hint beside them says how many cards each player gets." },
   { key: "options", title: "Options",
     text: "The seed: the same seed replays the same game. Depending on the game, Options can also cap the rounds, name the players, import a saved game, and estimate how long a game will run." },
   { key: "run", title: "Run it",
