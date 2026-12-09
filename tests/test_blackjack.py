@@ -448,6 +448,67 @@ class TestShoe(unittest.TestCase):
             self.assertAlmostEqual(seat.bankroll, paid)
         self.assertEqual(game.summary(), self._quiet(12, 1, 16, ["basic"], 6233))
 
+    def test_split_hand_with_no_card_left_stands_on_one_card(self):
+        # One whole deck, rigged. Seats 1-11 hit below 17 and between them
+        # take 42 cards. Seat 12 (basic) splits 8,8 against the dealer's 10
+        # and resplits to four hands: hand 0 draws 9 (17), hand 1 draws 9
+        # (17), hand 2 draws 2 then 7 (17), and that 7 is the deck's last
+        # card. Hand 3 is owed its second card, there is none, and it
+        # stands on its one 8. The dealer's 20 needs no card.
+        T = "ten"
+        seats = [
+            [T, 6, T], [T, 6, T], [T, 6, T],          # 16, then 26
+            [T, 2, 4, T], [T, 2, 4, T],               # 12, 16, then 26
+            [T, 3, 3, T], [T, 3, 3, T],               # 13, 16, then 26
+            [9, 7, 14],                               # 16, then 17
+            [9, 5, 14, 14, 7],                        # 14, 15, 16, then 23
+            [5, 6, 7],                                # 11, then 18
+            [2, 4, 4, 5, 14, 5],                      # 6, 10, 15, 16, then 21
+            [8, 8, 8, 8, 9, 9, 2, 7],                 # seat 12, in deal order
+        ]
+        dealer = [10, 13]
+        deck = build_shoe(1)
+        tens = iter([10, 10, 10, 11, 11, 11, 11, 12, 12, 12, 12, 13, 13, 13])
+
+        def take(rank):
+            rank = next(tens) if rank == T else rank
+            card = next(c for c in deck if c.rank == rank)
+            deck.remove(card)
+            return card
+
+        dealer_cards = [take(r) for r in dealer]
+        hands = [[take(r) for r in ranks] for ranks in seats]
+        self.assertEqual(deck, [])  # the rigged shoe is exactly one deck
+        order = ([h[0] for h in hands] + dealer_cards[:1] + [h[1] for h in hands]
+                 + dealer_cards[1:] + [c for h in hands for c in h[2:]])
+
+        game = rigged(order, seats=12, strategies=["hit-below-17"] * 11 + ["basic"])
+        game.play_round()
+        events = game.events
+        self.assertFalse([e for e in events if isinstance(e, ev.ShoeShuffled) and e.round == 1])
+        self.assertEqual(sum(isinstance(e, ev.CardDealt) for e in events), 52)
+        self.assertEqual(game.shoe, [])
+
+        splits = [(e.hand, e.new_hand) for e in events
+                  if isinstance(e, ev.HandSplit) and e.seat == 12]
+        self.assertEqual(splits, [(0, 1), (0, 2), (0, 3)])
+        dealt = Counter(e.hand for e in events if isinstance(e, ev.CardDealt) and e.seat == 12)
+        self.assertEqual(dealt, {0: 5, 1: 1, 2: 2})  # hand 3 was dealt nothing
+        acts = [(e.hand, e.action, e.total) for e in events
+                if isinstance(e, ev.SeatAction) and e.seat == 12]
+        self.assertEqual(acts, [(0, STAND, 17), (1, STAND, 17), (2, HIT, 17),
+                                (2, STAND, 17), (3, STAND, 8)])
+        self.assertIn((1, 12, 3), no_card_stops(game))
+
+        revealed = [e for e in events if isinstance(e, ev.DealerRevealed)]
+        self.assertEqual([e.total for e in revealed], [20])
+        res = [(r.hand, r.outcome, r.payout, r.player_total, r.dealer_total)
+               for r in results(game) if r.seat == 12]
+        self.assertEqual(res, [(0, "lose", -1.0, 17, 20), (1, "lose", -1.0, 17, 20),
+                               (2, "lose", -1.0, 17, 20), (3, "lose", -1.0, 8, 20)])
+        self.assertEqual(game.seats[12].bankroll, -4.0)
+        self.assertEqual(game.seats[12].splits, 3)
+
     @staticmethod
     def _quiet(*args):
         seats, decks, rounds, strategies, seed = args
