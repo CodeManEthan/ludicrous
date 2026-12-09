@@ -284,9 +284,10 @@
         seat and the dealer, so 1,000 seats need at least 77 decks.
       </p>
       <p>
-        A browser without WebAssembly, and a link written before Blackjack ran in the
-        browser, play on the server's Python engine instead, which takes up to 200
-        seats and 200 decks.
+        A browser without WebAssembly, and a single-game link written before Blackjack
+        ran in the browser, play on the server's Python engine instead, which takes up
+        to 200 seats and 200 decks. A batch link from before then runs as a new batch
+        on the server's native engine, so its games differ from the ones it first showed.
       </p>
       <ul>
         <li><b>Basic strategy</b>: the standard chart. Hit, stand, double or split
@@ -329,9 +330,10 @@
         from the nearest snapshot, so scrubbing a hundred-million-round game is
         instant. Batch runs both games on the server, on the same Rust core built as
         a native program across every CPU core. The original Python engine is the
-        reference the Rust core is tested against; it still plays older links and
-        browsers without WebAssembly. Every game is seeded, so the same seed replays
-        the same game.
+        reference the Rust core is tested against; it still plays older single-game
+        links and browsers without WebAssembly. An older batch link runs as a new batch
+        on the native core. Every game is seeded, so the same seed replays the same
+        game.
       </p>
       <p class="about-links">
         <a href="https://github.com/CodeManEthan/ludicrous" target="_blank" rel="noopener">Source on GitHub</a> ·

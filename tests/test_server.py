@@ -6,20 +6,56 @@ import http.client
 import io
 import json
 import multiprocessing
+import os
 import socket
+import sys
+import tempfile
 import threading
 import time
 import unittest
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 import server
 from engine import batch
 from engine.batch import BatchCancelled, _parallel, _run_one
+from engine.blackjack import BlackjackGame
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "core-rs" / "oracle"))
+from v2_rng_reference import Xoshiro256ss  # noqa: E402
+
+NATIVE = server.native_available()
 
 
-class TestBlackjackBudget(unittest.TestCase):
+@contextlib.contextmanager
+def native_runner(path):
+    """Run the server with bin/lud-batch swapped for `path`: a missing file
+    is the Python fallback."""
+    saved = server.NATIVE_BATCH
+    server.NATIVE_BATCH = Path(path)
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            yield
+    finally:
+        server.NATIVE_BATCH = saved
+
+
+def without_native_runner():
+    return native_runner(Path(__file__).with_name("no-such-lud-batch"))
+
+
+class PythonFallback(unittest.TestCase):
+    """A test case that runs every test without the native runner."""
+
+    def run(self, result=None):
+        with without_native_runner():
+            return super().run(result)
+
+
+class TestBlackjackBudget(PythonFallback):
     def test_refuses_over_budget_and_names_what_fits(self):
-        config = {"game": "blackjack", "players": 200, "rounds": 100, "games": 1000}
+        config = {"game": "blackjack", "players": 200, "decks": 16, "rounds": 100,
+                  "games": 1000}
         with self.assertRaises(ValueError) as caught:
             server.run_batch_api(config)
         message = str(caught.exception)
@@ -48,9 +84,205 @@ class TestBlackjackBudget(unittest.TestCase):
                          * result["config"]["games"], 4 * 100 * 100)
         self.assertEqual(result["aggregate"]["games"], 100)
 
-    def test_refuses_201_seats(self):
-        with self.assertRaisesRegex(ValueError, "seats must be between 1 and 200"):
-            server.run_batch_api({"game": "blackjack", "players": 201, "games": 1})
+    def test_refuses_past_200_naming_the_missing_runner(self):
+        for players, decks in ((201, 16), (200, 201)):
+            with self.assertRaises(ValueError) as caught:
+                server.run_batch_api({"game": "blackjack", "players": players, "decks": decks,
+                                      "games": 1})
+            self.assertEqual(str(caught.exception),
+                             "the native batch runner is unavailable and the Python engine "
+                             "takes at most 200 seats and 200 decks")
+        with self.assertRaisesRegex(ValueError, "seats must be between 1 and 1000"):
+            server.run_batch_api({"game": "blackjack", "players": 1001, "games": 1})
+
+    def test_python_rows_say_v1_and_ignore_a_requested_engine(self):
+        for engine in (None, "v2"):
+            config = {"game": "blackjack", "players": 2, "rounds": 5, "games": 3, "seed": 1}
+            if engine:
+                config["engine"] = engine
+            result = server.run_batch_api(config)
+            self.assertEqual(result["engine"], "v1")
+            self.assertNotIn("threads", result)
+            self.assertEqual(result["games"], batch.run_blackjack_batch(2, 6, 5, 3, ["basic"],
+                                                                        base_seed=1))
+
+    def test_engine_hook_after_validation(self):
+        seen = []
+        server.run_batch_api({"game": "blackjack", "players": 2, "rounds": 5, "games": 2},
+                             on_engine=seen.append)
+        self.assertEqual(seen, ["v1"])
+        for config in ({"players": 200, "decks": 16, "rounds": 100, "games": 1000},
+                       {"players": 300, "decks": 100, "games": 1},
+                       {"players": 200, "decks": 6, "games": 1},
+                       {"strategies": ["nope"], "games": 1}):
+            seen.clear()
+            with self.assertRaises(ValueError):
+                server.run_batch_api({"game": "blackjack", **config}, on_engine=seen.append)
+            self.assertEqual(seen, [], config)
+
+
+class TestBlackjackSingleGame(unittest.TestCase):
+    def test_refusal_past_200_names_the_browser_engine(self):
+        with self.assertRaises(ValueError) as caught:
+            server.run_simulation({"game": "blackjack", "players": 201, "decks": 16})
+        self.assertEqual(str(caught.exception),
+                         "the server engine takes 1 to 200 seats (the in-browser engine goes to 1000)")
+        with self.assertRaises(ValueError) as caught:
+            server.run_simulation({"game": "blackjack", "players": 4, "decks": 201})
+        self.assertEqual(str(caught.exception),
+                         "the server engine takes 1 to 200 decks (the in-browser engine goes to 1000)")
+
+
+def python_v2_row(seats, decks, rounds, strategies, seed):
+    """The row engine/batch.py would write for this session, played by the
+    Python engine on the v2 random source (the independent Python reference
+    in core-rs/oracle)."""
+    game = BlackjackGame(seats, decks, rounds, strategies=strategies, seed=seed,
+                         record_events=False)
+    game.rng = Xoshiro256ss(seed)
+    game.run()
+    return {
+        "seed": seed,
+        "net": round(sum(s.bankroll for s in game.seats.values()), 1),
+        "per_strategy": {
+            name: {"hands": entry["hands"], "net": entry["net"], "wins": 0}
+            for name, entry in game.per_strategy().items()
+        },
+        "best_seat": round(max(s.bankroll for s in game.seats.values()), 1),
+        "worst_seat": round(min(s.bankroll for s in game.seats.values()), 1),
+    }
+
+
+@unittest.skipUnless(NATIVE, "bin/lud-batch is not built")
+class TestNativeBlackjackBatch(unittest.TestCase):
+    """Blackjack batches on bin/lud-batch: the Rust core, v2 seeds."""
+
+    def test_rows_and_aggregate_match_the_python_engine_on_v2_seeds(self):
+        strategies = ["basic", "never-bust", "hit-below-17"]
+        for seats, decks, rounds, games, base in ((1, 1, 200, 12, 0), (12, 1, 50, 6, 500),
+                                                  (200, 16, 10, 6, 9)):
+            with self.subTest(seats=seats, decks=decks):
+                seen = []
+                result = server.run_batch_api({
+                    "game": "blackjack", "players": seats, "decks": decks, "rounds": rounds,
+                    "games": games, "strategies": strategies, "seed": base},
+                    on_engine=seen.append)
+                self.assertEqual(seen, ["v2"])
+                self.assertEqual(result["engine"], "v2")
+                self.assertGreaterEqual(result["threads"], 1)
+                self.assertEqual(sorted(result), ["aggregate", "config", "elapsed", "engine",
+                                                  "game", "games", "threads"])
+                rows = [python_v2_row(seats, decks, rounds, strategies, seed)
+                        for seed in range(base, base + games)]
+                self.assertEqual(result["games"], rows)
+                # One summary for both runners: the server's, over the rows.
+                self.assertEqual(result["aggregate"], batch.summarize_blackjack_batch(rows))
+                self.assertEqual(result["config"], {
+                    "players": seats, "decks": decks, "rounds": rounds, "games": games,
+                    "strategies": strategies, "base_seed": base})
+
+    def test_seeds_outside_u64_start_where_the_browser_engine_does(self):
+        # The browser engine plays a negative seed as 0 and one at or past
+        # 2^64 as 2^64 - 1 (the core's u64 takes the page's number the way
+        # Rust's `as u64` does). The batch starts there; past 2^64 - 1 its
+        # seeds wrap to 0, so every row's seed is its own game.
+        top = 2**64 - 1
+        strategies = ["basic", "hit-below-17"]
+        for seed, seeds in ((-5, [0, 1, 2]), (-(2**70), [0, 1, 2]), (2**64, [top, 0, 1]),
+                            (18446744073709552000, [top, 0, 1]), (str(top), [top, 0, 1]),
+                            (top - 1, [top - 1, top, 0])):
+            with self.subTest(seed=seed):
+                result = server.run_batch_api({
+                    "game": "blackjack", "players": 5, "decks": 2, "rounds": 30,
+                    "games": 3, "strategies": strategies, "seed": seed})
+                self.assertEqual(result["engine"], "v2")
+                self.assertEqual(result["config"]["base_seed"], seeds[0])
+                self.assertEqual(result["games"], [python_v2_row(5, 2, 30, strategies, s)
+                                                   for s in seeds])
+
+    def test_the_python_runner_keeps_a_negative_seed(self):
+        # The Python engine takes any integer, as it did before the native
+        # runner; its rows replay on the Python engine.
+        with without_native_runner():
+            result = server.run_batch_api({"game": "blackjack", "players": 2, "rounds": 5,
+                                           "games": 2, "seed": -5})
+        self.assertEqual(result["engine"], "v1")
+        self.assertEqual(result["config"]["base_seed"], -5)
+        self.assertEqual([row["seed"] for row in result["games"]], [-5, -4])
+
+    def test_a_requested_engine_is_not_read(self):
+        config = {"game": "blackjack", "players": 3, "rounds": 5, "games": 2, "seed": 4}
+        want = server.run_batch_api(config)["games"]
+        for engine in ("v1", "v2", "nonsense"):
+            result = server.run_batch_api({**config, "engine": engine})
+            self.assertEqual(result["engine"], "v2")
+            self.assertEqual(result["games"], want)
+
+    def test_seats_and_decks_up_to_1000(self):
+        result = server.run_batch_api({"game": "blackjack", "players": 1000, "decks": 77,
+                                       "rounds": 5, "games": 4, "seed": 3})
+        self.assertEqual(result["aggregate"]["hands"], 1000 * 5 * 4)
+        result = server.run_batch_api({"game": "blackjack", "players": 2, "decks": 1000,
+                                       "rounds": 3, "games": 1})
+        self.assertEqual(result["aggregate"]["hands"], 6)
+        with self.assertRaisesRegex(ValueError, "seats must be between 1 and 1000"):
+            server.run_batch_api({"game": "blackjack", "players": 1001, "decks": 100, "games": 1})
+        with self.assertRaisesRegex(ValueError, "decks must be between 1 and 1000"):
+            server.run_batch_api({"game": "blackjack", "players": 4, "decks": 1001, "games": 1})
+        with self.assertRaisesRegex(ValueError, "76 deck\\(s\\) is not enough shoe for 1000 seats"):
+            server.run_batch_api({"game": "blackjack", "players": 1000, "decks": 76, "games": 1})
+        with self.assertRaisesRegex(ValueError, "unknown strategy 'nope'"):
+            server.run_batch_api({"game": "blackjack", "strategies": ["nope"], "games": 1})
+
+    def test_native_budget(self):
+        server.check_blackjack_budget(1000, 10_000, 50, server.BJ_NATIVE_HAND_BUDGET)
+        config = {"game": "blackjack", "players": 1000, "decks": 77, "rounds": 10000,
+                  "games": 51}
+        seen = []
+        with self.assertRaises(ValueError) as caught:
+            server.run_batch_api(config, on_engine=seen.append)
+        self.assertEqual(seen, [])
+        self.assertEqual(
+            str(caught.exception),
+            "that batch is about 510.0 million hands (51 games x 1,000 seats x 10,000 rounds); "
+            "the budget is 500 million. Fewer games, seats or rounds: at 1,000 seats and "
+            "10,000 rounds, up to 50 games fit.")
+        with self.assertRaises(ValueError) as caught:
+            server.run_batch_api({**config, "games": 10_000})
+        self.assertIn("about 100.0 billion hands (10,000 games x 1,000 seats x 10,000 rounds)",
+                      str(caught.exception))
+        # Past the Python budget, inside the native one: it runs.
+        result = server.run_batch_api({"game": "blackjack", "players": 200, "decks": 16,
+                                       "rounds": 100, "games": 501, "seed": 2})
+        self.assertEqual(result["aggregate"]["hands"], 200 * 100 * 501)
+
+
+class TestRunnerWontStart(unittest.TestCase):
+    """bin/lud-batch is there but can't be executed: Blackjack batches run in
+    Python at Python's limits, as War's do."""
+
+    def test_falls_back_to_python(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "lud-batch"
+            bad.write_bytes(b"\x00not a program\x00")
+            bad.chmod(0o755)
+            saved = server._native_warned
+            server._native_warned = False
+            try:
+                with native_runner(bad):
+                    seen = []
+                    result = server.run_batch_api({"game": "blackjack", "players": 2,
+                                                   "rounds": 4, "games": 2, "seed": 5},
+                                                  on_engine=seen.append)
+                    self.assertEqual(seen, ["v1"])
+                    self.assertEqual(result["engine"], "v1")
+                    with self.assertRaisesRegex(ValueError, "the native batch runner is "
+                                                "unavailable and the Python engine takes at "
+                                                "most 200 seats and 200 decks"):
+                        server.run_batch_api({"game": "blackjack", "players": 300,
+                                              "decks": 30, "games": 1})
+            finally:
+                server._native_warned = saved
 
 
 class TestWarBudget(unittest.TestCase):
@@ -184,20 +416,120 @@ class TestHandler(unittest.TestCase):
         status, _, _ = self.post("/api/nothing-here", {})
         self.assertEqual(status, 404)
 
-    def test_over_budget_blackjack_batch(self):
-        config = {"game": "blackjack", "players": 200, "rounds": 100, "games": 1000}
-        status, _, body = self.post("/api/batch", config)
-        self.assertEqual(status, 400)
-        self.assertIn("up to 500 games fit", json.loads(body)["error"])
-
-        # The stream route has sent its 200 before it validates, so the
-        # refusal is its one line.
+    def stream_lines(self, config):
         status, headers, body = self.post("/api/batch/stream", config)
         self.assertEqual(status, 200)
         self.assertEqual(headers.get("Content-Type"), "application/x-ndjson")
-        lines = [json.loads(line) for line in body.splitlines() if line.strip()]
+        return [json.loads(line) for line in body.splitlines() if line.strip()]
+
+    def test_over_budget_blackjack_batch(self):
+        config = {"game": "blackjack", "players": 200, "decks": 16, "rounds": 100,
+                  "games": 1000}
+        with without_native_runner():
+            status, _, body = self.post("/api/batch", config)
+            self.assertEqual(status, 400)
+            self.assertIn("up to 500 games fit", json.loads(body)["error"])
+
+            # The stream route has sent its 200 before it validates, so the
+            # refusal is its one line, with no engine line before it.
+            lines = self.stream_lines(config)
+            self.assertEqual(len(lines), 1)
+            self.assertIn("the budget is 10 million", lines[0]["error"])
+
+    @unittest.skipUnless(NATIVE, "bin/lud-batch is not built")
+    def test_over_native_budget_blackjack_batch(self):
+        config = {"game": "blackjack", "players": 1000, "decks": 77, "rounds": 10000,
+                  "games": 51}
+        lines = self.stream_lines(config)
         self.assertEqual(len(lines), 1)
-        self.assertIn("the budget is 10 million", lines[0]["error"])
+        self.assertIn("the budget is 500 million", lines[0]["error"])
+        lines = self.stream_lines({"game": "blackjack", "players": 1000, "decks": 76})
+        self.assertEqual(lines, [{"error": "76 deck(s) is not enough shoe for 1000 seats"}])
+
+    @unittest.skipUnless(NATIVE, "bin/lud-batch is not built")
+    def test_stream_names_the_native_engine_first(self):
+        config = {"game": "blackjack", "players": 12, "decks": 1, "rounds": 100,
+                  "games": 40, "seed": 8, "engine": "v1"}
+        lines = self.stream_lines(config)
+        self.assertEqual(lines[0], {"engine": "v2"})
+        self.assertTrue(all("progress" in line for line in lines[1:-1]), lines)
+        self.assertEqual(lines[-1]["result"]["engine"], "v2")
+        self.assertEqual(sum("engine" in line for line in lines), 1)
+        # The buffered route has no engine line; its result says it.
+        status, _, body = self.post("/api/batch", config)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["engine"], "v2")
+
+    @unittest.skipUnless(NATIVE, "bin/lud-batch is not built")
+    def test_both_routes_take_seeds_outside_u64(self):
+        top = 2**64 - 1
+        for seed, seeds in ((-5, [0, 1]), (2**64, [top, 0])):
+            config = {"game": "blackjack", "players": 3, "decks": 1, "rounds": 10,
+                      "games": 2, "seed": seed}
+            with self.subTest(seed=seed):
+                result = self.stream_lines(config)[-1]["result"]
+                status, _, body = self.post("/api/batch", config)
+                self.assertEqual(status, 200)
+                for got in (result, json.loads(body)):
+                    self.assertEqual(got["config"]["base_seed"], seeds[0])
+                    self.assertEqual([row["seed"] for row in got["games"]], seeds)
+
+    def test_stream_names_the_python_engine_first(self):
+        config = {"game": "blackjack", "players": 3, "rounds": 20, "games": 30, "seed": 8}
+        with without_native_runner():
+            lines = self.stream_lines(config)
+        self.assertEqual(lines[0], {"engine": "v1"})
+        self.assertTrue(all("progress" in line for line in lines[1:-1]), lines)
+        self.assertEqual(lines[-1]["result"]["engine"], "v1")
+
+    def test_war_stream_has_no_engine_line(self):
+        lines = self.stream_lines({"players": 4, "decks": 1, "games": 20, "seed": 1})
+        self.assertNotIn("engine", lines[0])
+        self.assertIn("result", lines[-1])
+
+    def test_native_runner_is_killed_when_client_leaves(self):
+        # A stand-in runner that reports progress forever and leaves its pid
+        # behind; the server must kill it once the client hangs up.
+        with tempfile.TemporaryDirectory() as tmp:
+            pid_file = Path(tmp) / "pid"
+            fake = Path(tmp) / "lud-batch"
+            fake.write_text(
+                "#!/bin/sh\n"
+                f"echo $$ > '{pid_file}'\n"
+                "i=0\n"
+                "while true; do i=$((i+1)); "
+                "echo \"{\\\"progress\\\": {\\\"done\\\": $i, \\\"total\\\": 1000000}}\"; "
+                "sleep 0.05; done\n")
+            fake.chmod(0o755)
+            body = json.dumps({"game": "blackjack", "players": 4, "rounds": 10,
+                               "games": 5}).encode()
+            with native_runner(fake):
+                sock = socket.create_connection(("127.0.0.1", self.port), timeout=60)
+                try:
+                    sock.sendall(b"POST /api/batch/stream HTTP/1.1\r\nHost: test\r\n"
+                                 b"Content-Type: application/json\r\n"
+                                 b"Content-Length: " + str(len(body)).encode() + b"\r\n\r\n"
+                                 + body)
+                    received = b""
+                    while b'{"progress"' not in received:
+                        chunk = sock.recv(4096)
+                        self.assertTrue(chunk, "stream closed before any progress")
+                        received += chunk
+                    head, _, rest = received.partition(b"\r\n\r\n")
+                    self.assertEqual(json.loads(rest.splitlines()[0]), {"engine": "v2"})
+                finally:
+                    sock.close()
+                pid = int(pid_file.read_text())
+                deadline = time.monotonic() + 20
+                while time.monotonic() < deadline:
+                    try:
+                        os.kill(pid, 0)
+                    except ProcessLookupError:
+                        break
+                    time.sleep(0.05)
+                else:
+                    os.kill(pid, 9)
+                    self.fail("the runner was still running 20 s after the client left")
 
     def test_stream_stops_when_client_leaves(self):
         # Inside the budget but several seconds of work; the client reads
@@ -205,7 +537,7 @@ class TestHandler(unittest.TestCase):
         config = {"game": "blackjack", "players": 50, "rounds": 100, "games": 1000, "seed": 1}
         body = json.dumps(config).encode()
         captured = io.StringIO()
-        with contextlib.redirect_stderr(captured):
+        with without_native_runner(), contextlib.redirect_stderr(captured):
             sock = socket.create_connection(("127.0.0.1", self.port), timeout=60)
             try:
                 sock.sendall(b"POST /api/batch/stream HTTP/1.1\r\nHost: test\r\n"

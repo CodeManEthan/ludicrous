@@ -1,6 +1,7 @@
 # Design log
 
-Decisions behind the War engine scale-up and the playback UI, in date order.
+Decisions behind the Rust core (War, then Blackjack), the scale-up and the
+playback UI, in date order.
 Each entry gives the problem, what was measured, the design, the trade-offs,
 and what was built. Measurements were taken on a 16-thread laptop (Intel
 i7-13620H) unless marked as estimates. File and function names are as they
@@ -634,3 +635,180 @@ RUSTUP_TOOLCHAIN=1.98.0 core-rs/build-native.sh
 
 The default playback speed is "game in ~30 s", down from a minute. The demo
 game (Simulate a game, 1,000 players, 256 decks) plays at it.
+
+## 2026-12-08: Blackjack on the Rust core, and a real shoe
+
+**Problem.** Blackjack ran only on the Python engine, capped at 200 seats and
+200 decks, with batches held to 10 million hands. War had moved to the Rust
+core in August and to 1,000 players in September. Porting Blackjack also
+turned up a fault in the Python rules: when the shoe ran dry in the middle of
+a round, the engine built a whole new shoe while the round's cards were still
+on the table, so for the rest of that round the table and the shoe held more
+copies of a card than the decks have. The old docstring called this rare. It
+is common at large tables near the fewest decks: on 60 rounds, 18 to 21 at
+12 seats on 1 deck, 100 on 8, 200 on 16 and 500 on 40.
+
+### Decisions
+
+1. **Fix the shoe in both engines first, then port.** A round never deals a
+   card the shoe does not hold. When a draw finds the shoe empty, the engine
+   refills it once, from the cards not on the table: `build_shoe(decks)` in
+   its usual order with one copy of each table card taken out (the first
+   copy left, in the order the table's cards were dealt), then one shuffle,
+   with a `ShoeShuffled` event giving the refilled size. A round that
+   refilled is followed by a whole rebuild before the next round. When no
+   card is left at all (the round has refilled already, or every card is on
+   the table), a hand about to be asked stands on what it holds, a split hand
+   owed its second card stands on one card, and the dealer stops drawing.
+   The between-round reshuffle point is unchanged, so a game that never runs
+   dry plays card for card as before, and the five golden recordings pass
+   unchanged. The fix is in Python first; the Rust port copies the fixed
+   engine. `docs/ENGINE.md` and `docs/EVENT_SCHEMA.md` describe it.
+2. **Port Blackjack's rules to `ludicrous-core` as War was ported**, held to
+   the Python engine session for session. `core-rs/oracle/gen_oracle_blackjack.py`
+   plays 538 sessions (1 to 1,000 seats, 1 to 1,000 decks, every strategy
+   list) twice: on CPython's Mersenne Twister, which the Rust tests replay
+   with their test-only port of it, and on the independent Python
+   xoshiro256\*\*, which proves a Rust seed is the same session in both
+   languages. Each row checks the seats' tallies, the shuffles counted apart
+   (opening, threshold, after a refill, refills), the hands stopped for no
+   card, a CRC of every round's bankrolls and a CRC of the whole event log.
+   Four readable event fixtures, picked by seed search, hold a refill, a
+   rebuild after one and a hand stopped for no card, and the Rust event JSON
+   must equal Python's byte for byte.
+3. **Checkpoints store no shoe.** A Blackjack checkpoint is the random
+   state before the last whole shuffle, the cards drawn since, the seats and
+   the counters; restoring regenerates the shoe from one shuffle. A round
+   that refilled keeps its rebuild-due flag and the random state after the
+   refill. This keeps 1,000-seat checkpoints small and seeking fast.
+4. **New Blackjack games run in the browser on v2 seeds**, in the same
+   worker as War (`prepare` with `game: "blackjack"`), stepped 250,000 hands
+   at a time with an exact progress bar (rounds done against rounds asked)
+   and Cancel. Links carry `engine=v2`. A v2 link in a browser without
+   WebAssembly is refused and never played on another engine; a fresh
+   Simulate there falls back to the server's Python engine at its 200 seats.
+   The wasm summary leaves out each strategy's `ev` and the page adds it
+   (net / hands), so the browser's numbers are Python's to the last bit
+   without linking a float formatter into the bundle. One engine
+   instantiation serves the prepare and the round views (about 11 KB less).
+5. **Caps.** Blackjack takes up to 1,000 seats and 1,000 decks in the
+   browser and in batches, and 200 of each on the server's Python engine.
+   Rounds stay at 1 to 10,000 per session. The shoe needs at least 4 cards
+   per place, dealer included, so the page shows a hint from 13 seats
+   ("1,000 seats need at least 77 decks") and refuses a short shoe before
+   Simulate or Run batch, in the engine's words. Presets and the welcome
+   popup are unchanged: the form is the only way to a 1,000-seat game.
+6. **Batches on the native runner.** `lud-batch --game blackjack` writes
+   one row per session in exactly the shape of the Python pool's rows; the
+   server summarises them with `summarize_blackjack_batch`, so there is one
+   copy of the aggregate. The batch crate takes `ludicrous-core` without
+   default features, so the test-only Mersenne Twister is out of the
+   shipping build. A missing or unstartable binary falls back to the Python
+   pool with its old caps and budget, and the response says which engine
+   ran (`engine: "v2"` or `"v1"`). The server reads no engine from a
+   Blackjack batch request; an old batch link runs as a fresh native batch.
+7. **The native budget costs the live host what the Python one does**,
+   about 16 s of every core. Measured on the laptop at 10 seats, 6 decks,
+   every strategy: the Python pool dealt 1.01M hands a second (1.62 times
+   the live host's 625k), the native runner 52.1M (median of three; 46.4M to
+   53.0M). So the live host's runner deals about 32M a second, and 16 s of
+   it is about 515M hands: `BJ_NATIVE_HAND_BUDGET` is 500 million, in
+   `server.py` and `web/app.js`. The Python fallback keeps 10 million. The
+   machine had a load average of 10 to 23 from other work during these runs;
+   a check on the live host after deploy can only lower the number.
+8. **The "Large batch" note names the engine that runs the batch** and shows
+   from a fifth of that engine's budget, about 3 s of every core: 100 million
+   hands native, 2 million on Python. On the stream route the server's first
+   line for a Blackjack batch is `{"engine": ...}`, written only after
+   validation once the runner has started; on `"v1"` the page swaps the note
+   for the Python one or drops it. The buffered route (browsers without
+   `ReadableStream`) has no such line, so there the note assumes native.
+9. **The server's single-game refusal over 200** says "the server engine
+   takes 1 to 200 seats (the in-browser engine goes to 1000)", as War's does.
+
+### Shoe fix: basic strategy's EV before and after
+
+Basic strategy at 12 seats on 1 deck, the tightest table, where about a third
+of rounds refill: 834 sessions of 1,000 rounds (10,008,000 hands), seeds 0 to
+833, on the Python pool. The standard errors come from the spread of the
+834 session EVs.
+
+| Engine | Net (units) | EV per hand | Standard error |
+|---|---|---|---|
+| Before the fix (`1ec2e7c`) | -7,966 | -0.080% | 0.081% |
+| After the fix | +15,242 | +0.152% | 0.079% |
+
+The difference, +0.23% per hand (0.11% standard error, paired by seed), is
+about two standard errors: small, and at this sample not clearly more than
+noise. A refill deals the rest of the round from the cards already played,
+so at one deck the shoe's makeup now depends on the round; before, the
+rebuilt shoe was a fresh deck with extra copies of the table's cards. The
+fix changes only games whose shoe runs dry mid-round; at small tables
+on several decks that almost never happens (none in 60 rounds at 4 seats on 6
+decks).
+
+### Sanity run on the native runner
+
+`lud-batch --game blackjack --seats 10 --decks 6 --rounds 1000 --games 2000
+--seed 0 --strategies basic,hit-below-17` (v2 seeds, 16 threads), summarised
+by `summarize_blackjack_batch`: 20 million hands, 10 million per strategy.
+
+| Strategy | EV per hand | Standard error | Expected |
+|---|---|---|---|
+| `basic` | -0.436% | 0.058% | about -0.5% |
+| `hit-below-17` | -5.705% | 0.043% | about -5.5% to -5.8% |
+
+Both land where the Python engine was validated (`docs/ENGINE.md`).
+
+### Targets and what was measured
+
+Browser figures are headless Chromium on the laptop, or node on the same
+build where marked.
+
+| What | Target | Measured |
+|---|---|---|
+| Wasm bundle | under 210 KB raw | 200,149 bytes (66,896 gzipped), up from 136,686; glue 33,379 bytes |
+| `bin/lud-batch` | under 800 KB | 571,048 bytes, up from 533,960 |
+| Prepare, 200 seats x 100 rounds | under 100 ms | 7.7 ms (10,000 rounds: 239 ms) |
+| Prepare, 1,000 seats x 100 rounds | under 0.5 s | 14 ms (node) |
+| Prepare, 1,000 seats x 1,000 decks x 10,000 rounds | under 5 s, progress and Cancel | 1.22 s (node 1.17 s, 40 steps, longest 32 ms); progress and Cancel work |
+| Seek to any round at 1,000 seats | under 50 ms | 0.8 to 11.2 ms (node) |
+| Main-thread lag in playback, 1,000 tiles | under 100 ms | longest task 71 to 89 ms over 10 s of playback |
+| Worker memory at 1,000 x 10,000 | under 40 MB | wasm heap 22.6 MB (node 18.6 MB) |
+| Checkpoints at 1,000 x 10,000 | within 4 MiB | 104 checkpoints every 97 rounds, 3.98 MiB |
+| Chart transfer at 1,000 x 10,000 | under 7 MB | 6.4 MB |
+| Native batch | measured | 11.1M hands/s on one thread at 10 seats, 12.5M at 1,000 seats; 52.1M on 16 threads (58.7M at 1,000 seats) |
+
+Every target is met. The playback lag has the thinnest margin: long tasks of
+50 to 89 ms fill a third to over half of the playback window at 1,000 tiles,
+so a slower machine than the laptop may cross 100 ms.
+
+### As built
+
+- The shuffle counts in the Rust summary are kept apart (threshold, after a
+  refill, refills) with a count of hands stopped for no card, in place of a
+  single reshuffle count.
+- The refill takes out the table's cards by counting them and skipping the
+  first copies of each in `build_shoe` order, which removes the same cards as
+  a scan per card in one pass; a Python test checks it against the scan.
+- The engines check for no card left before a decision and before every
+  draw, and a draw that finds none fails loudly: it cannot happen.
+- The v2 Blackjack pins (summary, bankrolls and round views of a few games,
+  5 to 1,000 seats) live in `core-rs/crates/ludicrous-wasm/tests/data/`; the
+  1,000-seat game is pinned by length and FNV-1a digest, and the node test
+  holds every pin to the Python engine.
+- The server runs the engine's own checks (shoe, strategy names) before the
+  budget, as the page does, so a short shoe is named before a budget.
+- The budget message counts hands in millions to one decimal, and in
+  billions from where the millions would read 1,000.0 ("about 510.0 million
+  hands", "about 100.0 billion hands"), as War's message counts rounds.
+- A native Blackjack batch starts on the seed the browser engine plays for
+  the one typed. The core's seed is a u64 and the worker hands it the page's
+  number, which it takes the way Rust's `as u64` does: a negative seed plays
+  as 0, one at or past 2^64 as 2^64 - 1. The page sends that integer (as an
+  exact decimal string past 2^53) and the server clamps the same way, so a
+  batch link or API call gets it too; seeds past 2^64 - 1 wrap to 0. The
+  Python fallback still takes any integer. War's batch is unchanged: the
+  native runner refuses a seed outside u64.
+- The batch binary checks the table before the strategy names, in Python's
+  order and words.

@@ -9,6 +9,7 @@
 // server response -- and compared with the worker's round views and chart.
 // A case with pinRounds also returns the summary and those rounds' views as
 // the engine printed them, for the test to hold against the pinned v2 games.
+// `typed` seeds come back with the game the browser plays for each.
 // Prints a JSON report.
 import fs from "node:fs";
 import vm from "node:vm";
@@ -40,7 +41,7 @@ const ctx = vm.createContext({
 vm.runInContext(glue + "\n;globalThis.__wasm = wasm_bindgen;", ctx, { filename: "ludicrous_wasm.js" });
 vm.runInContext(app + `
 ;globalThis.__t = { buildIndexBlackjack, downsampleCounts, chartSampleRounds,
-  blackjackShoeProblem, buildV2BlackjackState };`,
+  blackjackShoeProblem, buildV2BlackjackState, parseSeed, engineSeed };`,
 ctx, { filename: "app.js" });
 const w = ctx.__wasm;
 w.initSync({ module: bytes });
@@ -102,6 +103,23 @@ for (const c of input.cases) {
   prepared.free();
   out.cases.push(report);
 }
+// Seeds as the page takes them: typed into the seed box (`text`), or a
+// batch row's seed (`json`, the number as the server wrote it), which the
+// page parses from JSON and a row's Replay puts back in the seed box as
+// text. For each, the summary the browser engine plays (the worker passes
+// parseSeed's number straight to the core) and the seed a Blackjack batch
+// sends for it.
+out.typed = (input.typed || []).map(({ text, json, seats, decks, rounds, strategies }) => {
+  const shown = json === undefined ? text : String(JSON.parse(json));
+  const seed = t.parseSeed(shown);
+  const job = new w.BlackjackPrepareJob(seats, decks, rounds, strategies.join(","), seed,
+    Uint32Array.from(t.chartSampleRounds(rounds)));
+  while (!job.step(STEP_HANDS)) { /* run */ }
+  const prepared = job.finish();
+  const summary = prepared.summaryJson();
+  prepared.free();
+  return { shown, sent: JSON.parse(JSON.stringify(t.engineSeed(seed))), summary };
+});
 out.shoeProblem = {
   fits: t.blackjackShoeProblem(1000, 77),
   short: t.blackjackShoeProblem(1000, 76),

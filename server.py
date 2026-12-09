@@ -14,13 +14,14 @@ endpoints. Each takes a JSON body; "game" is "war" (the default) or
 /api/simulate returns a game recording. Small games return mode "full" (every
 event, for card-by-card playback). Games whose event log exceeds
 FULL_EVENT_BUDGET return mode "condensed" (chart timeline + milestones only)
-to keep the payload browser-sized. Single War games here run on the Python
-engine, up to 200 players and 200 decks; the page plays larger War games in
-the browser on the Rust core.
+to keep the payload browser-sized. Single games here run on the Python
+engine: War up to 200 players and 200 decks, Blackjack up to 200 seats and
+200 decks. The page plays larger games of both in the browser on the Rust
+core.
 
-War batches run on the native Rust runner (bin/lud-batch) when it is present,
-with the Python engine as the fallback. Blackjack runs on the Python engine.
-Standard library only, no dependencies.
+Batches of both games run on the native Rust runner (bin/lud-batch) when it
+is present, with the Python engine as the fallback. Standard library only, no
+dependencies.
 
 Run:  python3 server.py  [--port 8000]
 """
@@ -53,10 +54,11 @@ ROOT = Path(__file__).parent
 WEB_DIR = ROOT / "web"
 CARDS_DIR = ROOT / "cards"
 
-# The Python engine paths (single War games replayed from old links, the
-# batch fallback, all of Blackjack) keep the old limits: Python at 1000
-# players and 1000 decks is hours per request. The native batch runner and
-# the browser engine take the larger caps.
+# The Python engine paths (single games played on the server, and the batch
+# fallback when the native runner is missing) keep the old limits: Python at
+# 1000 players and 1000 decks is hours per request. The native batch runner
+# and the browser engine take the larger caps, for both games (Blackjack's
+# seats count against MAX_PLAYERS).
 PY_MAX_PLAYERS = 200
 PY_MAX_DECKS = 200
 MAX_PLAYERS = 1000
@@ -67,11 +69,19 @@ NATIVE_BATCH = ROOT / "bin" / "lud-batch"
 ROUNDS_GRID = WEB_DIR / "rounds-grid.json"
 BATCH_ROUND_BUDGET = 5_000_000_000  # games x typical rounds; a few seconds native here
 MAX_BJ_ROUNDS = 10_000
-# Blackjack batches run in Python on the process pool, about 625k hands a
-# second on the live host, so this is roughly 16 s of every core. A request
-# for more (seats x rounds x games) is refused before any work starts.
-# web/app.js checks the same number before sending.
+# Blackjack batches on the Python fallback run on the process pool, about
+# 625k hands a second on the live host, so this is roughly 16 s of every
+# core. A request for more (seats x rounds x games) is refused before any
+# work starts.
 BJ_HAND_BUDGET = 10_000_000
+# Blackjack batches on the native runner may cost the live host what the
+# Python budget does, about 16 s of every core. Measured on a 16-thread
+# laptop at 10 seats, 6 decks, every strategy: the Python pool dealt 1.01M
+# hands a second there (1.62 times the live host's 625k) and the native
+# runner 52M, so the live host's native runner deals about 32M a second and
+# 16 s of it is about 515M hands, rounded down here. web/app.js checks the
+# same number before sending.
+BJ_NATIVE_HAND_BUDGET = 500_000_000
 MAX_BATCH_GAMES = 10_000
 FULL_EVENT_BUDGET = 250_000  # events; ~25 MB of JSON is the ceiling for playback mode
 CHART_POINTS = 1200
@@ -150,9 +160,11 @@ def run_blackjack_simulation(config: dict) -> dict:
     seed = config.get("seed")
     seed = int(seed) if seed not in (None, "") else random.randrange(1_000_000_000)
     if not 1 <= seats <= PY_MAX_PLAYERS:
-        raise ValueError(f"seats must be between 1 and {PY_MAX_PLAYERS}")
+        raise ValueError(f"the server engine takes 1 to {PY_MAX_PLAYERS} seats "
+                         f"(the in-browser engine goes to {MAX_PLAYERS})")
     if not 1 <= decks <= PY_MAX_DECKS:
-        raise ValueError(f"decks must be between 1 and {PY_MAX_DECKS}")
+        raise ValueError(f"the server engine takes 1 to {PY_MAX_DECKS} decks "
+                         f"(the in-browser engine goes to {MAX_DECKS})")
     if not 1 <= rounds <= MAX_BJ_ROUNDS:
         raise ValueError(f"rounds must be between 1 and {MAX_BJ_ROUNDS}")
 
@@ -343,59 +355,58 @@ def run_simulation(config: dict) -> dict:
     return response
 
 
-def check_blackjack_budget(seats: int, rounds: int, games: int) -> None:
-    """Refuse a Blackjack batch of more than BJ_HAND_BUDGET hands.
+U64_MAX = 2**64 - 1
 
-    The message names the most games that fit at these seats and rounds;
-    with at most 200 seats and 10,000 rounds that is always at least 5.
+
+def v2_seed(seed: int) -> int:
+    """The u64 the browser engine plays for an integer seed: the page hands
+    its number to the Rust core, which takes it the way `as u64` does, so
+    below 0 is 0 and 2^64 and up is 2^64 - 1. A native Blackjack batch
+    starts from it, so a typed seed plays the same game in a batch as on
+    its own, and every row's seed replays its row."""
+    return min(max(seed, 0), U64_MAX)
+
+
+def hands_text(hands: int) -> str:
+    """A hand count to one decimal in millions, or in billions from where
+    the millions would print as 1,000.0: "510.0 million", "100.0 billion"."""
+    if hands >= 999_950_000:
+        return f"{hands / 1e9:,.1f} billion"
+    return f"{hands / 1e6:,.1f} million"
+
+
+def check_blackjack_budget(seats: int, rounds: int, games: int,
+                           budget: int = BJ_HAND_BUDGET) -> None:
+    """Refuse a Blackjack batch of more than `budget` hands.
+
+    The message names the most games that fit at these seats and rounds.
+    With the Python budget at its 200 seats and 10,000 rounds that is at
+    least 5; with the native budget at 1,000 seats and 10,000 rounds, 50.
     """
     hands = seats * rounds * games
-    if hands <= BJ_HAND_BUDGET:
+    if hands <= budget:
         return
-    fits = BJ_HAND_BUDGET // (seats * rounds)
+    fits = budget // (seats * rounds)
     raise ValueError(
-        f"that batch is about {hands / 1e6:.1f} million hands "
+        f"that batch is about {hands_text(hands)} hands "
         f"({games:,} games x {seats:,} seats x {rounds:,} rounds); the budget is "
-        f"{BJ_HAND_BUDGET / 1e6:.0f} million. Fewer games, seats or rounds: "
+        f"{budget / 1e6:,.0f} million. Fewer games, seats or rounds: "
         f"at {seats:,} seats and {rounds:,} rounds, up to {fits:,} games fit.")
 
 
-def run_batch_api(config: dict, progress=None) -> dict:
+def native_available() -> bool:
+    return NATIVE_BATCH.is_file() and os.access(NATIVE_BATCH, os.X_OK)
+
+
+def run_batch_api(config: dict, progress=None, on_engine=None) -> dict:
+    """One batch, on the native runner when it starts, else in Python.
+
+    For Blackjack, `on_engine` is called once with "v2" or "v1" when the
+    batch has passed every check and its runner has started, before any
+    progress; a refused batch never calls it. War does not call it.
+    """
     if config.get("game") == "blackjack":
-        seats = int(config.get("players", 4))
-        decks = int(config.get("decks", 6))
-        rounds = int(config.get("rounds", 100))
-        games = int(config.get("games", 100))
-        strategies = config.get("strategies") or ["basic"]
-        seed = config.get("seed")
-        base_seed = int(seed) if seed not in (None, "") else random.randrange(1_000_000)
-        if not 1 <= seats <= PY_MAX_PLAYERS:
-            raise ValueError(f"seats must be between 1 and {PY_MAX_PLAYERS}")
-        if not 1 <= decks <= PY_MAX_DECKS:
-            raise ValueError(f"decks must be between 1 and {PY_MAX_DECKS}")
-        if not 1 <= rounds <= MAX_BJ_ROUNDS:
-            raise ValueError(f"rounds must be between 1 and {MAX_BJ_ROUNDS}")
-        if not 1 <= games <= MAX_BATCH_GAMES:
-            raise ValueError(f"games must be between 1 and {MAX_BATCH_GAMES}")
-        check_blackjack_budget(seats, rounds, games)
-        start_time = time.perf_counter()
-        rows = run_blackjack_batch(seats, decks, rounds, games, strategies,
-                                   base_seed=base_seed, progress=progress)
-        elapsed = time.perf_counter() - start_time
-        return {
-            "game": "blackjack",
-            "config": {
-                "players": seats,
-                "decks": decks,
-                "rounds": rounds,
-                "games": games,
-                "strategies": strategies,
-                "base_seed": base_seed,
-            },
-            "elapsed": elapsed,
-            "aggregate": summarize_blackjack_batch(rows),
-            "games": rows,
-        }
+        return run_blackjack_batch_api(config, progress, on_engine)
 
     players = int(config.get("players", 4))
     decks = int(config.get("decks", 1))
@@ -421,7 +432,10 @@ def run_batch_api(config: dict, progress=None) -> dict:
                 f"({games:,} games x ~{per_game:,.0f} rounds each); the budget is "
                 f"{BATCH_ROUND_BUDGET / 1e9:.0f} billion. Fewer games or fewer decks.")
 
-    native = native_batch(players, decks, games, base_seed, wanted, progress)
+    native = native_batch(
+        ["--players", str(players), "--decks", str(decks), "--games", str(games),
+         "--seed", str(base_seed), "--max-rounds", str(wanted)],
+        progress)
     if native is not None:
         return native
 
@@ -451,37 +465,117 @@ def run_batch_api(config: dict, progress=None) -> dict:
     }
 
 
+def run_blackjack_batch_api(config: dict, progress=None, on_engine=None) -> dict:
+    """A Blackjack batch on bin/lud-batch (v2 seeds, up to MAX_PLAYERS seats
+    and MAX_DECKS decks, BJ_NATIVE_HAND_BUDGET), or on the Python pool when
+    the binary is missing or won't start (v1 seeds, PY_MAX_* caps,
+    BJ_HAND_BUDGET). The request's `engine`, if any, is not read: every
+    Blackjack batch runs where the server can run it."""
+    seats = int(config.get("players", 4))
+    decks = int(config.get("decks", 6))
+    rounds = int(config.get("rounds", 100))
+    games = int(config.get("games", 100))
+    strategies = config.get("strategies") or ["basic"]
+    seed = config.get("seed")
+    base_seed = int(seed) if seed not in (None, "") else random.randrange(1_000_000)
+    if not 1 <= seats <= MAX_PLAYERS:
+        raise ValueError(f"seats must be between 1 and {MAX_PLAYERS}")
+    if not 1 <= decks <= MAX_DECKS:
+        raise ValueError(f"decks must be between 1 and {MAX_DECKS}")
+    if not 1 <= rounds <= MAX_BJ_ROUNDS:
+        raise ValueError(f"rounds must be between 1 and {MAX_BJ_ROUNDS}")
+    if not 1 <= games <= MAX_BATCH_GAMES:
+        raise ValueError(f"games must be between 1 and {MAX_BATCH_GAMES}")
+    # The engine's own checks (shoe size, strategy names), in its words,
+    # before either runner starts.
+    BlackjackGame(seats, decks, rounds, strategies=strategies, seed=0)
+    batch_config = {
+        "players": seats,
+        "decks": decks,
+        "rounds": rounds,
+        "games": games,
+        "strategies": strategies,
+        "base_seed": base_seed,
+    }
+
+    if native_available():
+        check_blackjack_budget(seats, rounds, games, BJ_NATIVE_HAND_BUDGET)
+        native_seed = v2_seed(base_seed)
+        start_time = time.perf_counter()
+        result = native_batch(
+            ["--game", "blackjack", "--seats", str(seats), "--decks", str(decks),
+             "--rounds", str(rounds), "--games", str(games), "--seed", str(native_seed),
+             "--strategies", ",".join(strategies)],
+            progress,
+            started=lambda: on_engine and on_engine("v2"))
+        if result is not None:
+            elapsed = time.perf_counter() - start_time
+            rows = result["games"]
+            return {
+                "game": "blackjack",
+                "engine": "v2",
+                "config": {**batch_config, "base_seed": native_seed},
+                "elapsed": elapsed,
+                "threads": result["threads"],
+                "aggregate": summarize_blackjack_batch(rows),
+                "games": rows,
+            }
+
+    # Python fallback: the binary is missing or would not start.
+    if seats > PY_MAX_PLAYERS or decks > PY_MAX_DECKS:
+        raise ValueError(f"the native batch runner is unavailable and the Python engine "
+                         f"takes at most {PY_MAX_PLAYERS} seats and {PY_MAX_DECKS} decks")
+    check_blackjack_budget(seats, rounds, games)
+    if on_engine is not None:
+        on_engine("v1")
+    start_time = time.perf_counter()
+    rows = run_blackjack_batch(seats, decks, rounds, games, strategies,
+                               base_seed=base_seed, progress=progress)
+    elapsed = time.perf_counter() - start_time
+    return {
+        "game": "blackjack",
+        "engine": "v1",
+        "config": batch_config,
+        "elapsed": elapsed,
+        "aggregate": summarize_blackjack_batch(rows),
+        "games": rows,
+    }
+
+
 _native_warned = False
 
 
-def native_batch(players, decks, games, base_seed, max_rounds, progress) -> dict | None:
-    """Run the batch on bin/lud-batch (the Rust core, all cores, v2 seeds).
+def native_batch(args: list[str], progress, started=None) -> dict | None:
+    """Run a batch on bin/lud-batch (the Rust core, all cores, v2 seeds).
 
-    None only when the binary cannot be started -- then the caller falls back
-    to Python. A crash or a bad exit mid-run is an error to the client, never
-    a silent rerun. Progress lines are forwarded to `progress`; if it returns
-    False (the client is gone) the child is killed.
+    `args` are the runner's flags. None only when the binary cannot be
+    started -- then the caller falls back to Python. Once the child is
+    running, `started` (if given) is called, before any progress. A crash or
+    a bad exit mid-run is an error to the client, never a silent rerun.
+    Progress lines are forwarded to `progress`; if it returns False (the
+    client is gone) the child is killed.
     """
     global _native_warned
-    if not NATIVE_BATCH.is_file() or not os.access(NATIVE_BATCH, os.X_OK):
+    if not native_available():
         if not _native_warned:
             _native_warned = True
-            print(f"[ludicrous] {NATIVE_BATCH} not found; War batches run in Python", file=sys.stderr)
+            print(f"[ludicrous] {NATIVE_BATCH} not found; batches run in Python", file=sys.stderr)
         return None
-    argv = [str(NATIVE_BATCH), "--players", str(players), "--decks", str(decks),
-            "--games", str(games), "--seed", str(base_seed), "--max-rounds", str(max_rounds)]
+    argv = [str(NATIVE_BATCH), *args]
     try:
         child = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     except OSError as error:
         if not _native_warned:
             _native_warned = True
-            print(f"[ludicrous] could not start {NATIVE_BATCH}: {error}; War batches run in Python",
+            print(f"[ludicrous] could not start {NATIVE_BATCH}: {error}; batches run in Python",
                   file=sys.stderr)
         return None
 
     result = None
     error = None
     try:
+        if started is not None:
+            started()
         for line in child.stdout:
             line = line.strip()
             if not line:
@@ -549,7 +643,9 @@ class Handler(SimpleHTTPRequestHandler):
         stream (no Content-Length; the closed connection ends the body):
         throttled {"progress": {"done", "total"}} lines while the pool
         works, then exactly one {"result": ...} line — or {"error": ...},
-        since validation happens after the 200 header is already out.
+        since validation happens after the 200 header is already out. A
+        Blackjack batch that passes validation first sends {"engine": "v2"}
+        or {"engine": "v1"}, the runner that took it, before any progress.
         Not gzipped: progress lines are tiny and the result is one line.
         """
         try:
@@ -587,12 +683,21 @@ class Handler(SimpleHTTPRequestHandler):
                 return False
             return True
 
+        def on_engine(engine: str) -> None:
+            # A Blackjack batch's first line names the engine that took it,
+            # once it has passed every check. A refused batch sends only its
+            # error. Never raises: a gone client shows up in progress().
+            try:
+                send_line({"engine": engine})
+            except OSError:
+                throttle["gone"] = True
+
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         try:
-            result = run_batch_api(config, progress=progress)
+            result = run_batch_api(config, progress=progress, on_engine=on_engine)
             send_line({"result": result})
         except BatchCancelled as cancelled:
             # The client went away; nobody is left to send the error to.
