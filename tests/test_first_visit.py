@@ -221,6 +221,28 @@ class FirstVisitTest(unittest.TestCase):
         self.assertEqual(no_wasm["error"], self.out["v2LinkNoWasm"]["refusal"])
         self.assertEqual((no_wasm["sent"], no_wasm["posts"]), ([], []))
 
+    def test_row_replay_plays_the_batch_table_not_the_form(self):
+        # The form was changed to 12 seats, 2 decks, 10,000 rounds and basic
+        # after a 120 x 30 x 50 batch of never-bust and hit-below-16.
+        cases = self.out["replaysAfterChange"]
+        strategies = ["never-bust", "hit-below-16"]
+        self.assertEqual(cases["v2"]["prepare"], [{
+            "game": "blackjack", "seats": 120, "decks": 30, "rounds": 50,
+            "strategies": strategies, "seed": 9}])
+        self.assertEqual(cases["v2"]["sent"], [])
+        self.assertEqual(cases["v1"]["prepare"], [])
+        self.assertEqual(cases["v1"]["sent"], ["/api/simulate"])
+        body = cases["v1"]["bodies"][0]
+        self.assertEqual(
+            {k: body[k] for k in ("game", "players", "decks", "rounds", "strategies", "seed")},
+            {"game": "blackjack", "players": 120, "decks": 30, "rounds": 50,
+             "strategies": strategies, "seed": 9})
+        # The form shows the table that was replayed.
+        for engine in ("v2", "v1"):
+            self.assertEqual(cases[engine]["form"], {
+                "players": "120", "decks": "30", "rounds": "50", "strategies": strategies})
+            self.assertEqual(cases[engine]["error"], "")
+
 
 if __name__ == "__main__":
     unittest.main()

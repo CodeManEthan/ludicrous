@@ -997,6 +997,13 @@ function selectedStrategies() {
     .map((chip) => chip.dataset.name);
 }
 
+function selectStrategies(names) {
+  const wanted = new Set(names);
+  for (const chip of $("#stratChips").children) {
+    chip.classList.toggle("on", wanted.has(chip.dataset.name));
+  }
+}
+
 function showResults() {
   const hasData = mode === "single" ? state !== null : batchData !== null;
   $("#welcome").hidden = hasData;
@@ -3108,12 +3115,7 @@ function fillPreset(preset) {
   $("#decks").value = preset.decks === "showcase" ? showcaseDecks() : preset.decks;
   if (preset.rounds) $("#rounds").value = preset.rounds;
   if (preset.games) $("#games").value = preset.games;
-  if (preset.strategies) {
-    const wanted = new Set(preset.strategies);
-    for (const chip of $("#stratChips").children) {
-      chip.classList.toggle("on", wanted.has(chip.dataset.name));
-    }
-  }
+  if (preset.strategies) selectStrategies(preset.strategies);
   setRoundCap(0);
   $("#nameMode").value = "random";
   $("#seed").value = preset.seed ?? "";
@@ -3166,6 +3168,16 @@ async function playArrival() {
 
 function replaySeed(seed) {
   $("#seed").value = seed;
+  // A Blackjack row summarised a game of the batch's table, so the replay
+  // plays that table, whatever the form has been changed to since.
+  if (batchData && batchData.game === "blackjack") {
+    const { players, decks, rounds, strategies } = batchData.config;
+    $("#players").value = players;
+    $("#decks").value = decks;
+    $("#rounds").value = rounds;
+    // The server plays basic when no strategy is named.
+    selectStrategies(strategies && strategies.length ? strategies : ["basic"]);
+  }
   const nameModeBefore = $("#nameMode").value;
   $("#nameMode").value = "default";  // batch reports seats, not names — match it
   setMode("single");
@@ -3847,12 +3859,7 @@ function applyRunConfig(config) {
   if (config.maxRounds !== undefined) setRoundCap(config.maxRounds);
   if (config.seed !== undefined) $("#seed").value = config.seed;
   if (config.names !== undefined) $("#nameMode").value = config.names;
-  if (config.strategies) {
-    const wanted = new Set(config.strategies);
-    for (const chip of $("#stratChips").children) {
-      chip.classList.toggle("on", wanted.has(chip.dataset.name));
-    }
-  }
+  if (config.strategies) selectStrategies(config.strategies);
   if (config.round !== undefined) pendingRound = config.round;
   updateEstimateLine();
   updateCardsHint();

@@ -45,7 +45,7 @@ const document = new Proxy({}, {
 // or a worker for the in-browser engine.
 // A test may set `reply` to answer the next requests; otherwise a request
 // never settles.
-const sent = { fetch: [], bodies: [], workers: 0, posts: [] };
+const sent = { fetch: [], bodies: [], workers: 0, posts: [], messages: [] };
 let reply = null;
 const urls = [];  // every URL the page wrote
 const fetch = (url, init) => {
@@ -55,7 +55,10 @@ const fetch = (url, init) => {
 };
 function Worker() {
   sent.workers += 1;
-  return { postMessage: (m) => { sent.posts.push(`${m.type}:${m.game ?? ""}`); }, terminate() {} };
+  return { postMessage: (m) => {
+    sent.posts.push(`${m.type}:${m.game ?? ""}`);
+    sent.messages.push(m);
+  }, terminate() {} };
 }
 
 const ctx = vm.createContext({
@@ -244,6 +247,47 @@ const replay = (engine, seats) => {
     error: $el("#error").textContent };
 };
 out.replays = { v2: replay("v2", 300), v1: replay("v1", 150) };
+
+// A row's Replay plays the batch's table even when the form has changed
+// since the batch ran (typed over, or left by a refused try): seats, decks,
+// rounds and strategies all come from the batch.
+const STRATEGIES = ["basic", "never-bust", "hit-below-15", "hit-below-16", "hit-below-17"];
+const chip = (name) => {
+  const on = new Set();
+  return { dataset: { name }, classList: {
+    contains: (c) => on.has(c),
+    toggle: (c, force) => {
+      const want = force === undefined ? !on.has(c) : Boolean(force);
+      if (want) on.add(c); else on.delete(c);
+      return want;
+    },
+  } };
+};
+$el("#stratChips").children = STRATEGIES.map(chip);
+const formChosen = () => $el("#stratChips").children
+  .filter((c) => c.classList.contains("on")).map((c) => c.dataset.name);
+const replayAfterChange = (engine) => {
+  t.setForm("blackjack", "batch");
+  t.setBatchData({ ...result(engine), config: { players: 120, decks: 30, rounds: 50, games: 40,
+    strategies: ["never-bust", "hit-below-16"], base_seed: 7 } });
+  // The form after the batch: other seats, decks, rounds and strategies.
+  for (const [sel, value] of Object.entries({ "#players": 12, "#decks": 2, "#rounds": 10000 })) {
+    $el(sel).value = String(value);
+  }
+  for (const c of $el("#stratChips").children) c.classList.toggle("on", c.dataset.name === "basic");
+  $el("#error").textContent = "";
+  const before = { fetch: sent.fetch.length, messages: sent.messages.length };
+  t.replaySeed("9");
+  const prepare = sent.messages.slice(before.messages).filter((m) => m.type === "prepare")
+    .map(({ game, seats, decks, rounds, strategies, seed }) =>
+      ({ game, seats, decks, rounds, strategies, seed }));
+  return { prepare, sent: sent.fetch.slice(before.fetch), bodies: sent.bodies.slice(before.fetch),
+    form: { players: $el("#players").value, decks: $el("#decks").value,
+      rounds: $el("#rounds").value, strategies: formChosen() },
+    error: $el("#error").textContent };
+};
+out.replaysAfterChange = { v2: replayAfterChange("v2"), v1: replayAfterChange("v1") };
+delete $el("#stratChips").children;
 
 // A v2 Blackjack link in a browser without WebAssembly: refused whether it
 // arrives as a link (submitRun) or as a submitted form (simulate). Either way
