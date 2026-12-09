@@ -6,6 +6,7 @@
 //! parameters, so an events-off batch run compiles down to the same code a
 //! hand-written simulator would.
 
+pub mod blackjack;
 pub mod cards;
 pub mod checkpoint;
 pub mod events;
