@@ -13,6 +13,10 @@ equal what the page would have built from that log.
 The v2 games pinned in core-rs/crates/ludicrous-wasm/tests/data are among
 the sessions: their pinned summaries and round views must be what this build
 prints, and so what the Python engine plays.
+
+A batch row and a single game are the same game: for each session, the
+native batch runner's row for that seed and table is what the browser's
+summary of the session says.
 """
 import json
 import os
@@ -23,6 +27,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import server
 from engine.blackjack import BlackjackGame
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "core-rs" / "oracle"))
@@ -156,6 +161,31 @@ class BlackjackWasmTest(unittest.TestCase):
                     view = json.loads(got["view"])
                     self.assertEqual(view.pop("round"), int(r))
                     self.assertEqual(view, got["want"], f"round {r}")
+
+    @unittest.skipUnless(server.native_available(), "bin/lud-batch is not built")
+    def test_batch_rows_are_the_browser_games(self):
+        sizes = set()
+        for case in self.out["cases"]:
+            summary = case["summary"]
+            with self.subTest(seats=case["seats"], seed=case["seed"]):
+                result = server.run_batch_api({
+                    "game": "blackjack", "players": case["seats"], "decks": case["decks"],
+                    "rounds": case["rounds"], "games": 1, "strategies": case["strategies"],
+                    "seed": case["seed"]})
+                self.assertEqual(result["engine"], "v2")
+                banks = [seat["bankroll"] for seat in summary["seats"].values()]
+                self.assertEqual(result["games"], [{
+                    "seed": case["seed"],
+                    "net": round(sum(banks), 1),
+                    "per_strategy": {
+                        name: {"hands": entry["hands"], "net": entry["net"], "wins": 0}
+                        for name, entry in summary["per_strategy"].items()
+                    },
+                    "best_seat": max(banks),
+                    "worst_seat": min(banks),
+                }])
+                sizes.add(case["seats"])
+        self.assertTrue({1, 12, 200, 1000} <= sizes)
 
     def test_limits_match_the_engine(self):
         self.assertIsNone(self.out["shoeProblem"]["fits"])

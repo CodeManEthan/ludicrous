@@ -34,9 +34,16 @@ const STRATEGY_TIPS = {
 };
 
 // Most hands one Blackjack batch may ask for, counted as seats x rounds x
-// games. The server refuses anything bigger (BJ_HAND_BUDGET in server.py);
-// the page checks the same number before sending, so the refusal is instant.
-const BJ_HAND_BUDGET = 10_000_000;
+// games: the native batch runner's budget (BJ_NATIVE_HAND_BUDGET in
+// server.py), about 16 s of every core on the live host. The page checks it
+// before sending, so the refusal is instant. It checks every Blackjack batch
+// against it: the page can't know whether the server has the native runner,
+// and when it doesn't, the server's refusal names the Python budget.
+const BJ_NATIVE_HAND_BUDGET = 500_000_000;
+// The Python fallback's budget (BJ_HAND_BUDGET in server.py), also about
+// 16 s of every core. Only the "Large batch" note reads it, once the server
+// says the batch runs in Python.
+const BJ_PY_HAND_BUDGET = 10_000_000;
 
 // Blackjack's seat and deck limits per engine. The Rust core (the in-browser
 // engine and the native batch runner) takes 1,000 of each; a single game the
@@ -66,7 +73,7 @@ const SHOWCASE_FALLBACK_DECKS = 256;  // the pick on the committed grid
 
 // Presets fill the form and run. "war" is the showcase game; "huge" is the
 // biggest War game the form allows, behind its progress screen; "showdown"
-// is a Blackjack batch of every strategy, well inside BJ_HAND_BUDGET.
+// is a Blackjack batch of every strategy, well inside either hand budget.
 const PRESETS = {
   war: { game: "war", mode: "single", players: SHOWCASE_PLAYERS, decks: "showcase", seed: SHOWCASE_SEED, play: true },
   huge: { game: "war", mode: "single", players: 1000, decks: 1000, seed: 2, play: true },
@@ -236,8 +243,7 @@ let loadingAbort = null;
 
 function showLoading(title, note) {
   $("#loadingTitle").textContent = title;
-  $("#loadingNote").textContent = note || "";
-  $("#loadingNote").hidden = !note;
+  setLoadingNote(note);
   $("#loadingElapsed").textContent = " ";
   $("#loadingBarWrap").hidden = true;
   $("#loadingCount").hidden = true;
@@ -276,8 +282,10 @@ function updateLoadingProgress(done, total, unit, label) {
 }
 
 // Read an /api/batch/stream response: NDJSON progress lines, then exactly
-// one {result} (or {error}) line. The connection closing ends the stream.
-async function readBatchStream(response, onProgress) {
+// one {result} (or {error}) line. A Blackjack batch that passed the
+// server's checks first sends {engine}, the runner that took it. The
+// connection closing ends the stream.
+async function readBatchStream(response, onProgress, onEngine) {
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -292,6 +300,7 @@ async function readBatchStream(response, onProgress) {
       if (!line) continue;
       const msg = JSON.parse(line);
       if (msg.error) throw new Error(msg.error);
+      if (msg.engine && onEngine) onEngine(msg.engine);
       if (msg.progress) onProgress(msg.progress.done, msg.progress.total);
       if (msg.result) payload = msg.result;
     }
@@ -634,29 +643,52 @@ function seatBiasCaption(players, decks) {
     `${fmt.format(players)} players).`;
 }
 
-// hands / 1e6 to one decimal the way Python's "{:.1f}" prints it, so the
+// hands / 1e6 to one decimal the way Python's "{:,.1f}" prints it, so the
 // budget message matches the server's. The two differ only on an exact tie
 // (Python rounds half to even, toFixed rounds up), and hands / 1e6 is an
 // exact tie only at an odd multiple of 250,000 hands.
 function millionsText(hands) {
   const x = hands / 1e6;
+  let text = x.toFixed(1);
   if (hands % 250_000 === 0 && (hands / 250_000) % 2 === 1) {
     const lower = Math.floor(x * 10);
-    return ((lower % 2 === 0 ? lower : lower + 1) / 10).toFixed(1);
+    text = ((lower % 2 === 0 ? lower : lower + 1) / 10).toFixed(1);
   }
-  return x.toFixed(1);
+  const [whole, tenth] = text.split(".");
+  return `${fmt.format(Number(whole))}.${tenth}`;
 }
 
 // The server's refusal of an over-budget Blackjack batch, word for word
 // (server.py check_blackjack_budget). Null when the batch fits.
 function blackjackBudgetProblem(seats, rounds, games) {
   const hands = seats * rounds * games;
-  if (hands <= BJ_HAND_BUDGET) return null;
-  const fits = Math.floor(BJ_HAND_BUDGET / (seats * rounds));
+  if (hands <= BJ_NATIVE_HAND_BUDGET) return null;
+  const fits = Math.floor(BJ_NATIVE_HAND_BUDGET / (seats * rounds));
   return `that batch is about ${millionsText(hands)} million hands ` +
     `(${fmt.format(games)} games x ${fmt.format(seats)} seats x ${fmt.format(rounds)} rounds); ` +
-    `the budget is ${(BJ_HAND_BUDGET / 1e6).toFixed(0)} million. Fewer games, seats or rounds: ` +
+    `the budget is ${fmt.format(BJ_NATIVE_HAND_BUDGET / 1e6)} million. Fewer games, seats or rounds: ` +
     `at ${fmt.format(seats)} seats and ${fmt.format(rounds)} rounds, up to ${fmt.format(fits)} games fit.`;
+}
+
+// The "Large batch" note on the loading screen: shown when a batch will
+// take noticeable time on the engine that runs it, about 3 s of every core
+// on the live host, which is a fifth of that engine's hand budget; its text
+// names the engine. A Blackjack batch is judged on the native runner when
+// it is sent and again if the server says Python took it ("v1"). War's note
+// counts games. "" when no note shows.
+function largeBatchNote(game, games, hands, engine) {
+  if (game !== "blackjack") {
+    return games >= 2000 ? "Large batch — the server simulates every game, so this can take minutes." : "";
+  }
+  const python = engine === "v1";
+  if (hands < (python ? BJ_PY_HAND_BUDGET : BJ_NATIVE_HAND_BUDGET) / 5) return "";
+  return `Large batch — the server's ${python ? "Python" : "native"} engine deals every hand, ` +
+    "so this can take a while.";
+}
+
+function setLoadingNote(note) {
+  $("#loadingNote").textContent = note || "";
+  $("#loadingNote").hidden = !note;
 }
 
 function describeEstimate(est, cap) {
@@ -2696,16 +2728,12 @@ async function runBatch() {
       payload.max_rounds = roundCap();
     }
     // Blackjack work is hands: every seat plays every round of every game.
-    const big = gameType === "blackjack"
-      ? players * rounds * games >= 2_000_000
-      : games >= 2000;
-    const bigNote = gameType === "blackjack"
-      ? "Large batch — the server deals every hand, so this can take a while."
-      : "Large batch — the server simulates every game, so this can take minutes.";
+    // The note expects the native runner; the stream may say otherwise.
+    const hands = players * rounds * games;
     loadingAbort = new AbortController();
     showLoading(
       `Running ${fmt.format(payload.games)} ${gameType} ${payload.games === 1 ? "game" : "games"}…`,
-      big ? bigNote : "");
+      largeBatchNote(payload.game, games, hands, "v2"));
     // The stream route sends live progress; the buffered route stays as a
     // fallback for anything without ReadableStream response bodies.
     const streaming = typeof ReadableStream === "function";
@@ -2719,7 +2747,8 @@ async function runBatch() {
     if (streaming && response.ok && response.body) {
       const unit = gameType === "blackjack" ? "sessions" : "games";
       data = await readBatchStream(response,
-        (done, total) => updateLoadingProgress(done, total, unit));
+        (done, total) => updateLoadingProgress(done, total, unit),
+        (engine) => setLoadingNote(largeBatchNote(payload.game, games, hands, engine)));
     } else {
       data = await response.json();
       if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
@@ -3682,7 +3711,10 @@ function runQuery(config) {
   const q = new URLSearchParams();
   if (!war) q.set("game", "blackjack");
   if (batch) q.set("mode", "batch");
-  if (config.engine === "v2") q.set("engine", "v2");
+  // A Blackjack batch also names the Python engine when the fallback ran it.
+  if (config.engine === "v2" || (!war && batch && config.engine === "v1")) {
+    q.set("engine", config.engine);
+  }
   q.set("players", config.players);
   q.set("decks", config.decks);
   if (!war) q.set("rounds", config.rounds);
@@ -3726,6 +3758,10 @@ function configFromQuery(params) {
   } else if (config.mode === "single") {
     if (params.has("engine")) config.engine = params.get("engine") === "v2" ? "v2" : "v1";
     else if (run) config.engine = "v1";
+  } else if (params.has("engine")) {
+    // A Blackjack batch link says which engine ran it, but a batch runs
+    // where the server runs it: the engine is never sent.
+    config.engine = params.get("engine") === "v2" ? "v2" : "v1";
   }
   for (const [key, field] of [["players", "players"], ["decks", "decks"], ["rounds", "rounds"],
     ["games", "games"], ["max_rounds", "maxRounds"]]) {
@@ -3774,6 +3810,7 @@ function batchRunConfig(payload, data) {
   if (payload.game === "blackjack") {
     config.rounds = payload.rounds;
     config.strategies = [...payload.strategies];
+    if (data.engine === "v2" || data.engine === "v1") config.engine = data.engine;
   } else {
     config.maxRounds = payload.max_rounds;
     if (data.engine === "v2") config.engine = "v2";

@@ -60,6 +60,8 @@ const configs = {
   warBatchV2Capped: { game: "war", mode: "batch", engine: "v2", players: 100, decks: 20, games: 500, maxRounds: 2000, seed: 314159 },
   warBatchPython: { game: "war", mode: "batch", players: 4, decks: 1, games: 1000, maxRounds: 0, seed: 99 },
   blackjackBatch: { game: "blackjack", mode: "batch", players: 10, decks: 6, rounds: 100, games: 1000, strategies, seed: 524288 },
+  blackjackBatchV2: { game: "blackjack", mode: "batch", engine: "v2", players: 1000, decks: 77, rounds: 100, games: 50, strategies, seed: 7 },
+  blackjackBatchPython: { game: "blackjack", mode: "batch", engine: "v1", players: 200, decks: 16, rounds: 100, games: 500, strategies, seed: 8 },
 };
 out.roundTrips = Object.fromEntries(Object.entries(configs).map(([name, config]) => {
   const query = t.runQuery(config);
@@ -128,6 +130,15 @@ out.batchNative = t.runQuery(t.batchRunConfig(warBatchPayload, { engine: "v2", c
 out.batchPython = t.runQuery(t.batchRunConfig(warBatchPayload, { engine: "v1", config: { base_seed: 4243 } }));
 out.batchBlackjack = t.runQuery(t.batchRunConfig({ ...bjPayload, games: 1000 },
   { game: "blackjack", config: { base_seed: 4244 } }));
+out.batchBlackjackNative = t.runQuery(t.batchRunConfig({ ...bjPayload, games: 1000 },
+  { game: "blackjack", engine: "v2", config: { base_seed: 4245 } }));
+out.batchBlackjackPython = t.runQuery(t.batchRunConfig({ ...bjPayload, games: 1000 },
+  { game: "blackjack", engine: "v1", config: { base_seed: 4246 } }));
+// Blackjack batch links before the native runner (no engine) and after.
+out.blackjackBatchLinks = {
+  old: fromQuery("game=blackjack&mode=batch&players=10&decks=6&rounds=100&games=1000&strategies=basic&seed=1&run=1"),
+  v1: fromQuery("game=blackjack&mode=batch&engine=v1&players=10&decks=6&rounds=100&games=1000&strategies=basic&seed=1&run=1"),
+};
 
 // The banner's summary of one round's eliminations.
 const run = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => ({ place: from + i, name: `P${from + i}` }));

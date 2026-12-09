@@ -64,6 +64,21 @@ class WebHelpersTest(unittest.TestCase):
         self.assertIn("seed=4243", self.out["batchPython"])
         self.assertTrue(self.out["batchBlackjack"].startswith("game=blackjack&mode=batch&"))
         self.assertIn("seed=4244", self.out["batchBlackjack"])
+        self.assertNotIn("engine=", self.out["batchBlackjack"])
+
+    def test_blackjack_batch_links_name_the_engine_that_ran_them(self):
+        self.assertTrue(self.out["batchBlackjackNative"].startswith(
+            "game=blackjack&mode=batch&engine=v2&"))
+        self.assertIn("seed=4245", self.out["batchBlackjackNative"])
+        # The Python fallback's batch says so, unlike War's.
+        self.assertTrue(self.out["batchBlackjackPython"].startswith(
+            "game=blackjack&mode=batch&engine=v1&"))
+        self.assertIn("seed=4246", self.out["batchBlackjackPython"])
+        # Read back as written, though a batch never sends its engine; an old
+        # batch link names none and gets none.
+        links = self.out["blackjackBatchLinks"]
+        self.assertNotIn("engine", links["old"])
+        self.assertEqual(links["v1"]["engine"], "v1")
 
     def test_legacy_war_link_keeps_its_old_defaults(self):
         legacy = self.out["legacy"]

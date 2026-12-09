@@ -7,8 +7,13 @@
   the pick fails here, so the choice is made on purpose.
 - A War game never starts with a player holding no cards: the page refuses it
   before sending anything to an engine.
-- A Blackjack batch over the hand budget is refused before it is sent, with the
-  server's own message, and the Blackjack preset fits the budget.
+- A Blackjack batch over the native runner's hand budget is refused before it
+  is sent, with the server's own message, and the Blackjack preset fits the
+  budget.
+- The "Large batch" note shows from a fifth of the running engine's budget and
+  names it: native when the batch is sent, Python once the stream says the
+  Python engine took it. Old batch links run as fresh batches, sending no
+  engine. A batch row's Replay plays on the engine its batch ran on.
 - A Blackjack link that plays only in the browser engine, opened in a browser
   without WebAssembly, is refused before anything is sent, and its seed leaves
   the seed box, so the next plain Simulate plays a new seed.
@@ -82,22 +87,27 @@ class FirstVisitTest(unittest.TestCase):
         self.assertEqual(runs["warSingleExact"]["workers"], 1)
 
     def test_budget_matches_the_server(self):
-        self.assertEqual(self.out["budget"], server.BJ_HAND_BUDGET)
+        self.assertEqual(self.out["budget"], server.BJ_NATIVE_HAND_BUDGET)
+        self.assertEqual(self.out["pyBudget"], server.BJ_HAND_BUDGET)
+        refused = 0
         for case in self.out["budgetMessages"]:
             with self.subTest(**{k: case[k] for k in ("seats", "rounds", "games")}):
                 try:
-                    server.check_blackjack_budget(case["seats"], case["rounds"], case["games"])
+                    server.check_blackjack_budget(case["seats"], case["rounds"], case["games"],
+                                                  server.BJ_NATIVE_HAND_BUDGET)
                     expected = None
                 except ValueError as error:
                     expected = str(error)
+                    refused += 1
                 self.assertEqual(case["msg"], expected)
+        self.assertGreaterEqual(refused, 6)
 
     def test_over_budget_blackjack_batch_is_refused_before_sending(self):
         runs = self.out["runs"]
         over = runs["bjBatchOver"]
         self.assertEqual(over["sent"], [])
         with self.assertRaises(ValueError) as caught:
-            server.check_blackjack_budget(200, 100, 1000)
+            server.check_blackjack_budget(1000, 10000, 51, server.BJ_NATIVE_HAND_BUDGET)
         self.assertEqual(over["error"], str(caught.exception))
         self.assertEqual(runs["bjBatchFits"]["error"], "")
         self.assertEqual(len(runs["bjBatchFits"]["sent"]), 1)
@@ -139,7 +149,77 @@ class FirstVisitTest(unittest.TestCase):
         preset = self.out["showdown"]
         self.assertIsNone(preset["msg"])
         self.assertEqual(len(preset["strategies"]), 5)
+        # Inside the Python fallback's budget too.
         server.check_blackjack_budget(preset["players"], preset["rounds"], preset["games"])
+
+    NATIVE_NOTE = "Large batch — the server's native engine deals every hand, so this can take a while."
+    PYTHON_NOTE = "Large batch — the server's Python engine deals every hand, so this can take a while."
+    WAR_NOTE = "Large batch — the server simulates every game, so this can take minutes."
+
+    def test_large_batch_note_from_a_fifth_of_each_budget(self):
+        self.assertEqual(server.BJ_NATIVE_HAND_BUDGET // 5, 100_000_000)
+        self.assertEqual(server.BJ_HAND_BUDGET // 5, 2_000_000)
+        self.assertEqual(self.out["notes"], {
+            "bjNativeUnder": "", "bjNativeAt": self.NATIVE_NOTE,
+            "bjPythonUnder": "", "bjPythonAt": self.PYTHON_NOTE,
+            "warUnder": "", "warAt": self.WAR_NOTE,
+        })
+
+    def test_large_batch_note_follows_the_stream_engine_line(self):
+        notes = self.out["batchNotes"]
+        # Shown when sent, as for the native runner; each list is the note
+        # when sent, then after each line of the stream.
+        n, p = self.NATIVE_NOTE, self.PYTHON_NOTE
+        self.assertEqual(notes["bigNative"]["notes"], [n, n, n, n])
+        self.assertEqual(notes["bigPython"]["notes"], [n, p, p, p])
+        self.assertEqual(notes["midNative"]["notes"], ["", "", "", ""])
+        self.assertEqual(notes["midPython"]["notes"], ["", p, p, p])
+        self.assertEqual(notes["smallPython"]["notes"], ["", "", "", ""])
+        # The buffered route gets no engine line: the note stays native.
+        self.assertEqual(notes["bigBuffered"]["sent"], ["/api/batch"])
+        self.assertEqual(notes["bigBuffered"]["notes"], [n])
+        self.assertEqual(notes["war"]["notes"], [self.WAR_NOTE] * 3)
+        for name in ("bigNative", "bigPython", "midPython", "midNative", "smallPython"):
+            with self.subTest(run=name):
+                self.assertEqual(notes[name]["sent"], ["/api/batch/stream"])
+                self.assertNotIn("engine", notes[name]["bodies"][0])
+
+    def test_batch_link_names_the_engine_that_ran_it(self):
+        notes = self.out["batchNotes"]
+        self.assertIn("&mode=batch&engine=v2&", notes["bigNative"]["urls"][-1])
+        self.assertIn("&mode=batch&engine=v1&", notes["bigPython"]["urls"][-1])
+        self.assertIn("&mode=batch&engine=v1&", notes["bigBuffered"]["urls"][-1])
+
+    def test_old_batch_links_run_as_fresh_batches(self):
+        links = self.out["batchLinks"]
+        # 20 million hands: over the Python budget, inside the native one.
+        for name in ("old", "python", "native"):
+            with self.subTest(link=name):
+                run = links[name]
+                self.assertEqual(run["error"], "")
+                self.assertEqual(run["sent"], ["/api/batch"])
+                body = run["bodies"][0]
+                self.assertNotIn("engine", body)
+                self.assertEqual((body["game"], body["players"], body["decks"], body["rounds"],
+                                  body["games"], body["seed"]),
+                                 ("blackjack", 200, 16, 100, 1000, 42))
+        with self.assertRaises(ValueError) as caught:
+            server.check_blackjack_budget(1000, 10000, 51, server.BJ_NATIVE_HAND_BUDGET)
+        self.assertEqual(links["overNative"]["error"], str(caught.exception))
+        self.assertEqual(links["overNative"]["sent"], [])
+
+    def test_row_replay_plays_on_the_batch_engine(self):
+        replays = self.out["replays"]
+        self.assertEqual(replays["v2"]["posts"], ["prepare:blackjack"])
+        self.assertEqual(replays["v2"]["sent"], [])
+        self.assertEqual(replays["v1"]["posts"], [])
+        self.assertEqual(replays["v1"]["sent"], ["/api/simulate"])
+        self.assertEqual(replays["v1"]["bodies"][0]["seed"], 9)
+        # A v2 row's game, without WebAssembly: refused, not played on the
+        # server under the same seed.
+        no_wasm = replays["v2NoWasm"]
+        self.assertEqual(no_wasm["error"], self.out["v2LinkNoWasm"]["refusal"])
+        self.assertEqual((no_wasm["sent"], no_wasm["posts"]), ([], []))
 
 
 if __name__ == "__main__":
