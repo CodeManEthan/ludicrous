@@ -8,6 +8,9 @@ re-running the simulation.
 It is the reference implementation. War also runs on a Rust core, in the browser as
 WebAssembly and on the server as a native batch runner, which tests hold to these
 rules game for game; see [the README's architecture section](../README.md#architecture).
+Blackjack's rules are ported to the same Rust core (`ludicrous-core`), held to
+this engine session for session by an oracle grid
+(`core-rs/oracle/gen_oracle_blackjack.py`) and byte-for-byte event fixtures.
 
 ## Layout
 
@@ -56,6 +59,34 @@ first two cards including after a split (DAS). Pairs of equal-value cards
 may be split up to 4 hands per seat, each with a fresh 1-unit bet; split
 aces get exactly one card each, can't be resplit, and a split 21 is not a
 blackjack. No insurance or surrender yet.
+
+The shoe holds `num_decks` decks, and no round ever deals a card the shoe
+doesn't hold. Each of the `num_decks × 52` cards is at any moment in the shoe,
+on the table (dealt this round, the dealer's included), or among the discards
+(dealt in earlier rounds since the last whole rebuild).
+
+- **Between rounds** the shoe is rebuilt whole (`build_shoe`, then one
+  shuffle) when it holds fewer than `max(12, min(15 × (seats + 1),
+  decks × 52 // 3))` cards, or when the round before refilled it.
+- **Mid-round**, a draw that finds the shoe empty refills it once from the
+  discards: `build_shoe(decks)` with one copy of each table card taken out
+  (for each table card in deal order, the first copy still in the list), then
+  one shuffle, emitting `ShoeShuffled` with the refilled shoe's size. After a
+  refill every card off the table is in the shoe, so a round refills at most
+  once. A hand that stands never triggers one.
+- **When no card is left** (the shoe is empty and can't be refilled: the
+  round has refilled already, or every card is on the table), a hand about to
+  be asked stands unasked on what it holds (a `SeatAction` `stand`), a split
+  hand still owed its second card stands on one card, and the dealer stops
+  drawing and stands on its total. Settlement is unchanged. The strategy is
+  asked only when a card is left, so a hit, a double or a split always gets
+  its card. The opening deal always fits: the shoe rule
+  (`decks × 52 >= (seats + 1) × 4`) leaves at least 4 cards a place, and the
+  deal takes 2.
+
+A refill comes in about a third of rounds at the tightest tables (12 seats on
+one deck, 1,000 seats on 77 decks); a round wanting more than the whole shoe
+happens only at the one-deck limit, a few times in 100,000 rounds.
 
 A **strategy** is an object with
 `decide(hand, dealer_up_value, can_double, can_split=False) ->

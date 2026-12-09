@@ -1,0 +1,611 @@
+{"round": 0, "num_players": 3, "num_decks": 1, "player_names": {"1": "Seat 1", "2": "Seat 2", "3": "Seat 3"}, "seed": 1, "type": "GameStarted"}
+{"round": 0, "strategies": {"1": "basic", "2": "never-bust", "3": "hit-below-15"}, "type": "StrategiesAssigned"}
+{"round": 0, "cards": 52, "type": "ShoeShuffled"}
+{"round": 1, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 1, "seat": 1, "card": [10, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 1, "seat": 2, "card": [12, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 1, "seat": 3, "card": [11, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 1, "seat": 0, "card": [6, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 1, "seat": 1, "card": [5, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 1, "seat": 2, "card": [9, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 1, "seat": 3, "card": [7, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 1, "seat": 0, "card": [4, "Clubs"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 1, "seat": 1, "action": "stand", "total": 15, "hand": 0, "type": "SeatAction"}
+{"round": 1, "seat": 2, "action": "stand", "total": 19, "hand": 0, "type": "SeatAction"}
+{"round": 1, "seat": 3, "action": "stand", "total": 17, "hand": 0, "type": "SeatAction"}
+{"round": 1, "card": [4, "Clubs"], "total": 10, "type": "DealerRevealed"}
+{"round": 1, "seat": 0, "card": [6, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 1, "seat": 0, "card": [4, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 1, "seat": 1, "outcome": "lose", "payout": -1.0, "player_total": 15, "dealer_total": 20, "hand": 0, "type": "HandResult"}
+{"round": 1, "seat": 2, "outcome": "lose", "payout": -1.0, "player_total": 19, "dealer_total": 20, "hand": 0, "type": "HandResult"}
+{"round": 1, "seat": 3, "outcome": "lose", "payout": -1.0, "player_total": 17, "dealer_total": 20, "hand": 0, "type": "HandResult"}
+{"round": 1, "bankrolls": {"1": -1.0, "2": -1.0, "3": -1.0}, "type": "RoundSettled"}
+{"round": 2, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 2, "seat": 1, "card": [13, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 2, "seat": 2, "card": [2, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 2, "seat": 3, "card": [8, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 2, "seat": 0, "card": [8, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 2, "seat": 1, "card": [3, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 2, "seat": 2, "card": [5, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 2, "seat": 3, "card": [3, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 2, "seat": 0, "card": [2, "Hearts"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 2, "seat": 1, "card": [7, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 2, "seat": 1, "action": "hit", "total": 20, "hand": 0, "type": "SeatAction"}
+{"round": 2, "seat": 1, "action": "stand", "total": 20, "hand": 0, "type": "SeatAction"}
+{"round": 2, "seat": 2, "card": [6, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 2, "seat": 2, "action": "hit", "total": 13, "hand": 0, "type": "SeatAction"}
+{"round": 2, "seat": 2, "action": "stand", "total": 13, "hand": 0, "type": "SeatAction"}
+{"round": 2, "seat": 3, "card": [3, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 2, "seat": 3, "action": "hit", "total": 14, "hand": 0, "type": "SeatAction"}
+{"round": 2, "seat": 3, "card": [7, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 2, "seat": 3, "action": "hit", "total": 21, "hand": 0, "type": "SeatAction"}
+{"round": 2, "card": [2, "Hearts"], "total": 10, "type": "DealerRevealed"}
+{"round": 2, "seat": 0, "card": [5, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 2, "seat": 0, "card": [9, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 2, "seat": 1, "outcome": "win", "payout": 1.0, "player_total": 20, "dealer_total": 24, "hand": 0, "type": "HandResult"}
+{"round": 2, "seat": 2, "outcome": "win", "payout": 1.0, "player_total": 13, "dealer_total": 24, "hand": 0, "type": "HandResult"}
+{"round": 2, "seat": 3, "outcome": "win", "payout": 1.0, "player_total": 21, "dealer_total": 24, "hand": 0, "type": "HandResult"}
+{"round": 2, "bankrolls": {"1": 0.0, "2": 0.0, "3": 0.0}, "type": "RoundSettled"}
+{"round": 3, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 3, "seat": 1, "card": [12, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 3, "seat": 2, "card": [10, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 3, "seat": 3, "card": [2, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 3, "seat": 0, "card": [14, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 3, "seat": 1, "card": [9, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 3, "seat": 2, "card": [8, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 3, "seat": 3, "card": [13, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 3, "seat": 0, "card": [14, "Hearts"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 3, "seat": 1, "action": "stand", "total": 19, "hand": 0, "type": "SeatAction"}
+{"round": 3, "seat": 2, "action": "stand", "total": 18, "hand": 0, "type": "SeatAction"}
+{"round": 3, "seat": 3, "card": [2, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 3, "seat": 3, "action": "hit", "total": 14, "hand": 0, "type": "SeatAction"}
+{"round": 3, "seat": 3, "card": [3, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 3, "seat": 3, "action": "hit", "total": 17, "hand": 0, "type": "SeatAction"}
+{"round": 3, "seat": 3, "action": "stand", "total": 17, "hand": 0, "type": "SeatAction"}
+{"round": 3, "card": [14, "Hearts"], "total": 12, "type": "DealerRevealed"}
+{"round": 3, "seat": 0, "card": [10, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 3, "seat": 0, "card": [10, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 3, "seat": 1, "outcome": "win", "payout": 1.0, "player_total": 19, "dealer_total": 22, "hand": 0, "type": "HandResult"}
+{"round": 3, "seat": 2, "outcome": "win", "payout": 1.0, "player_total": 18, "dealer_total": 22, "hand": 0, "type": "HandResult"}
+{"round": 3, "seat": 3, "outcome": "win", "payout": 1.0, "player_total": 17, "dealer_total": 22, "hand": 0, "type": "HandResult"}
+{"round": 3, "bankrolls": {"1": 1.0, "2": 1.0, "3": 1.0}, "type": "RoundSettled"}
+{"round": 4, "cards": 52, "type": "ShoeShuffled"}
+{"round": 4, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 4, "seat": 1, "card": [13, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 4, "seat": 2, "card": [3, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 4, "seat": 3, "card": [9, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 4, "seat": 0, "card": [7, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 4, "seat": 1, "card": [9, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 4, "seat": 2, "card": [10, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 4, "seat": 3, "card": [8, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 4, "seat": 0, "card": [8, "Clubs"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 4, "seat": 1, "action": "stand", "total": 19, "hand": 0, "type": "SeatAction"}
+{"round": 4, "seat": 2, "action": "stand", "total": 13, "hand": 0, "type": "SeatAction"}
+{"round": 4, "seat": 3, "action": "stand", "total": 17, "hand": 0, "type": "SeatAction"}
+{"round": 4, "card": [8, "Clubs"], "total": 15, "type": "DealerRevealed"}
+{"round": 4, "seat": 0, "card": [3, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 4, "seat": 1, "outcome": "win", "payout": 1.0, "player_total": 19, "dealer_total": 18, "hand": 0, "type": "HandResult"}
+{"round": 4, "seat": 2, "outcome": "lose", "payout": -1.0, "player_total": 13, "dealer_total": 18, "hand": 0, "type": "HandResult"}
+{"round": 4, "seat": 3, "outcome": "lose", "payout": -1.0, "player_total": 17, "dealer_total": 18, "hand": 0, "type": "HandResult"}
+{"round": 4, "bankrolls": {"1": 2.0, "2": 0.0, "3": 0.0}, "type": "RoundSettled"}
+{"round": 5, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 5, "seat": 1, "card": [7, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 5, "seat": 2, "card": [14, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 5, "seat": 3, "card": [8, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 5, "seat": 0, "card": [11, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 5, "seat": 1, "card": [13, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 5, "seat": 2, "card": [7, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 5, "seat": 3, "card": [5, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 5, "seat": 0, "card": [14, "Diamonds"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 5, "card": [14, "Diamonds"], "total": 21, "type": "DealerRevealed"}
+{"round": 5, "seat": 1, "outcome": "lose", "payout": -1.0, "player_total": 17, "dealer_total": 21, "hand": 0, "type": "HandResult"}
+{"round": 5, "seat": 2, "outcome": "lose", "payout": -1.0, "player_total": 18, "dealer_total": 21, "hand": 0, "type": "HandResult"}
+{"round": 5, "seat": 3, "outcome": "lose", "payout": -1.0, "player_total": 13, "dealer_total": 21, "hand": 0, "type": "HandResult"}
+{"round": 5, "bankrolls": {"1": 1.0, "2": -1.0, "3": -1.0}, "type": "RoundSettled"}
+{"round": 6, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 6, "seat": 1, "card": [4, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 6, "seat": 2, "card": [6, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 6, "seat": 3, "card": [4, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 6, "seat": 0, "card": [11, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 6, "seat": 1, "card": [2, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 6, "seat": 2, "card": [12, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 6, "seat": 3, "card": [7, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 6, "seat": 0, "card": [14, "Spades"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 6, "card": [14, "Spades"], "total": 21, "type": "DealerRevealed"}
+{"round": 6, "seat": 1, "outcome": "lose", "payout": -1.0, "player_total": 6, "dealer_total": 21, "hand": 0, "type": "HandResult"}
+{"round": 6, "seat": 2, "outcome": "lose", "payout": -1.0, "player_total": 16, "dealer_total": 21, "hand": 0, "type": "HandResult"}
+{"round": 6, "seat": 3, "outcome": "lose", "payout": -1.0, "player_total": 11, "dealer_total": 21, "hand": 0, "type": "HandResult"}
+{"round": 6, "bankrolls": {"1": 0.0, "2": -2.0, "3": -2.0}, "type": "RoundSettled"}
+{"round": 7, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 7, "seat": 1, "card": [6, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 7, "seat": 2, "card": [11, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 7, "seat": 3, "card": [13, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 7, "seat": 0, "card": [5, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 7, "seat": 1, "card": [6, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 7, "seat": 2, "card": [10, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 7, "seat": 3, "card": [3, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 7, "seat": 0, "card": [5, "Diamonds"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 7, "seat": 1, "hand": 0, "new_hand": 1, "type": "HandSplit"}
+{"round": 7, "seat": 1, "card": [5, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 7, "seat": 1, "card": [4, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 7, "seat": 1, "action": "double", "total": 15, "hand": 0, "type": "SeatAction"}
+{"round": 7, "seat": 1, "card": [13, "Spades"], "face_up": true, "hand": 1, "type": "CardDealt"}
+{"round": 7, "seat": 1, "action": "stand", "total": 16, "hand": 1, "type": "SeatAction"}
+{"round": 7, "seat": 2, "action": "stand", "total": 20, "hand": 0, "type": "SeatAction"}
+{"round": 7, "seat": 3, "card": [4, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 7, "seat": 3, "action": "hit", "total": 17, "hand": 0, "type": "SeatAction"}
+{"round": 7, "seat": 3, "action": "stand", "total": 17, "hand": 0, "type": "SeatAction"}
+{"round": 7, "card": [5, "Diamonds"], "total": 10, "type": "DealerRevealed"}
+{"round": 7, "seat": 0, "card": [2, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 7, "seat": 0, "card": [10, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 7, "seat": 1, "outcome": "win", "payout": 2.0, "player_total": 15, "dealer_total": 22, "hand": 0, "type": "HandResult"}
+{"round": 7, "seat": 1, "outcome": "win", "payout": 1.0, "player_total": 16, "dealer_total": 22, "hand": 1, "type": "HandResult"}
+{"round": 7, "seat": 2, "outcome": "win", "payout": 1.0, "player_total": 20, "dealer_total": 22, "hand": 0, "type": "HandResult"}
+{"round": 7, "seat": 3, "outcome": "win", "payout": 1.0, "player_total": 17, "dealer_total": 22, "hand": 0, "type": "HandResult"}
+{"round": 7, "bankrolls": {"1": 3.0, "2": -1.0, "3": -1.0}, "type": "RoundSettled"}
+{"round": 8, "cards": 52, "type": "ShoeShuffled"}
+{"round": 8, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 8, "seat": 1, "card": [10, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 8, "seat": 2, "card": [11, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 8, "seat": 3, "card": [3, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 8, "seat": 0, "card": [14, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 8, "seat": 1, "card": [8, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 8, "seat": 2, "card": [11, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 8, "seat": 3, "card": [12, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 8, "seat": 0, "card": [9, "Spades"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 8, "seat": 1, "action": "stand", "total": 18, "hand": 0, "type": "SeatAction"}
+{"round": 8, "seat": 2, "action": "stand", "total": 20, "hand": 0, "type": "SeatAction"}
+{"round": 8, "seat": 3, "card": [5, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 8, "seat": 3, "action": "hit", "total": 18, "hand": 0, "type": "SeatAction"}
+{"round": 8, "seat": 3, "action": "stand", "total": 18, "hand": 0, "type": "SeatAction"}
+{"round": 8, "card": [9, "Spades"], "total": 20, "type": "DealerRevealed"}
+{"round": 8, "seat": 1, "outcome": "lose", "payout": -1.0, "player_total": 18, "dealer_total": 20, "hand": 0, "type": "HandResult"}
+{"round": 8, "seat": 2, "outcome": "push", "payout": 0.0, "player_total": 20, "dealer_total": 20, "hand": 0, "type": "HandResult"}
+{"round": 8, "seat": 3, "outcome": "lose", "payout": -1.0, "player_total": 18, "dealer_total": 20, "hand": 0, "type": "HandResult"}
+{"round": 8, "bankrolls": {"1": 2.0, "2": -1.0, "3": -2.0}, "type": "RoundSettled"}
+{"round": 9, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 9, "seat": 1, "card": [6, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 9, "seat": 2, "card": [13, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 9, "seat": 3, "card": [14, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 9, "seat": 0, "card": [2, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 9, "seat": 1, "card": [13, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 9, "seat": 2, "card": [10, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 9, "seat": 3, "card": [10, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 9, "seat": 0, "card": [9, "Clubs"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 9, "seat": 1, "action": "stand", "total": 16, "hand": 0, "type": "SeatAction"}
+{"round": 9, "seat": 2, "action": "stand", "total": 20, "hand": 0, "type": "SeatAction"}
+{"round": 9, "card": [9, "Clubs"], "total": 11, "type": "DealerRevealed"}
+{"round": 9, "seat": 0, "card": [2, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 9, "seat": 0, "card": [3, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 9, "seat": 0, "card": [5, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 9, "seat": 1, "outcome": "lose", "payout": -1.0, "player_total": 16, "dealer_total": 21, "hand": 0, "type": "HandResult"}
+{"round": 9, "seat": 2, "outcome": "lose", "payout": -1.0, "player_total": 20, "dealer_total": 21, "hand": 0, "type": "HandResult"}
+{"round": 9, "seat": 3, "outcome": "blackjack", "payout": 1.5, "player_total": 21, "dealer_total": 21, "hand": 0, "type": "HandResult"}
+{"round": 9, "bankrolls": {"1": 1.0, "2": -2.0, "3": -0.5}, "type": "RoundSettled"}
+{"round": 10, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 10, "seat": 1, "card": [6, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 10, "seat": 2, "card": [4, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 10, "seat": 3, "card": [13, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 10, "seat": 0, "card": [7, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 10, "seat": 1, "card": [5, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 10, "seat": 2, "card": [8, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 10, "seat": 3, "card": [5, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 10, "seat": 0, "card": [14, "Spades"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 10, "seat": 1, "card": [4, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 10, "seat": 1, "action": "double", "total": 15, "hand": 0, "type": "SeatAction"}
+{"round": 10, "seat": 2, "action": "stand", "total": 12, "hand": 0, "type": "SeatAction"}
+{"round": 10, "seat": 3, "action": "stand", "total": 15, "hand": 0, "type": "SeatAction"}
+{"round": 10, "card": [14, "Spades"], "total": 18, "type": "DealerRevealed"}
+{"round": 10, "seat": 1, "outcome": "lose", "payout": -2.0, "player_total": 15, "dealer_total": 18, "hand": 0, "type": "HandResult"}
+{"round": 10, "seat": 2, "outcome": "lose", "payout": -1.0, "player_total": 12, "dealer_total": 18, "hand": 0, "type": "HandResult"}
+{"round": 10, "seat": 3, "outcome": "lose", "payout": -1.0, "player_total": 15, "dealer_total": 18, "hand": 0, "type": "HandResult"}
+{"round": 10, "bankrolls": {"1": -1.0, "2": -3.0, "3": -1.5}, "type": "RoundSettled"}
+{"round": 11, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 11, "seat": 1, "card": [6, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 11, "seat": 2, "card": [3, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 11, "seat": 3, "card": [7, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 11, "seat": 0, "card": [2, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 11, "seat": 1, "card": [7, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 11, "seat": 2, "card": [4, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 11, "seat": 3, "card": [12, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 11, "seat": 0, "card": [12, "Spades"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 11, "seat": 1, "action": "stand", "total": 13, "hand": 0, "type": "SeatAction"}
+{"round": 11, "seat": 2, "card": [11, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 11, "seat": 2, "action": "hit", "total": 17, "hand": 0, "type": "SeatAction"}
+{"round": 11, "seat": 2, "action": "stand", "total": 17, "hand": 0, "type": "SeatAction"}
+{"round": 11, "seat": 3, "action": "stand", "total": 17, "hand": 0, "type": "SeatAction"}
+{"round": 11, "card": [12, "Spades"], "total": 12, "type": "DealerRevealed"}
+{"round": 11, "seat": 0, "card": [8, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 11, "seat": 1, "outcome": "lose", "payout": -1.0, "player_total": 13, "dealer_total": 20, "hand": 0, "type": "HandResult"}
+{"round": 11, "seat": 2, "outcome": "lose", "payout": -1.0, "player_total": 17, "dealer_total": 20, "hand": 0, "type": "HandResult"}
+{"round": 11, "seat": 3, "outcome": "lose", "payout": -1.0, "player_total": 17, "dealer_total": 20, "hand": 0, "type": "HandResult"}
+{"round": 11, "bankrolls": {"1": -2.0, "2": -4.0, "3": -2.5}, "type": "RoundSettled"}
+{"round": 12, "cards": 52, "type": "ShoeShuffled"}
+{"round": 12, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 12, "seat": 1, "card": [7, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 12, "seat": 2, "card": [3, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 12, "seat": 3, "card": [4, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 12, "seat": 0, "card": [2, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 12, "seat": 1, "card": [6, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 12, "seat": 2, "card": [4, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 12, "seat": 3, "card": [10, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 12, "seat": 0, "card": [9, "Hearts"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 12, "seat": 1, "action": "stand", "total": 13, "hand": 0, "type": "SeatAction"}
+{"round": 12, "seat": 2, "card": [2, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 12, "seat": 2, "action": "hit", "total": 9, "hand": 0, "type": "SeatAction"}
+{"round": 12, "seat": 2, "card": [13, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 12, "seat": 2, "action": "hit", "total": 19, "hand": 0, "type": "SeatAction"}
+{"round": 12, "seat": 2, "action": "stand", "total": 19, "hand": 0, "type": "SeatAction"}
+{"round": 12, "seat": 3, "card": [11, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 12, "seat": 3, "action": "hit", "total": 24, "hand": 0, "type": "SeatAction"}
+{"round": 12, "card": [9, "Hearts"], "total": 11, "type": "DealerRevealed"}
+{"round": 12, "seat": 0, "card": [7, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 12, "seat": 1, "outcome": "lose", "payout": -1.0, "player_total": 13, "dealer_total": 18, "hand": 0, "type": "HandResult"}
+{"round": 12, "seat": 2, "outcome": "win", "payout": 1.0, "player_total": 19, "dealer_total": 18, "hand": 0, "type": "HandResult"}
+{"round": 12, "seat": 3, "outcome": "bust", "payout": -1.0, "player_total": 24, "dealer_total": 18, "hand": 0, "type": "HandResult"}
+{"round": 12, "bankrolls": {"1": -3.0, "2": -3.0, "3": -3.5}, "type": "RoundSettled"}
+{"round": 13, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 13, "seat": 1, "card": [6, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 13, "seat": 2, "card": [12, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 13, "seat": 3, "card": [14, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 13, "seat": 0, "card": [5, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 13, "seat": 1, "card": [9, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 13, "seat": 2, "card": [13, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 13, "seat": 3, "card": [8, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 13, "seat": 0, "card": [3, "Spades"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 13, "seat": 1, "action": "stand", "total": 15, "hand": 0, "type": "SeatAction"}
+{"round": 13, "seat": 2, "action": "stand", "total": 20, "hand": 0, "type": "SeatAction"}
+{"round": 13, "seat": 3, "action": "stand", "total": 19, "hand": 0, "type": "SeatAction"}
+{"round": 13, "card": [3, "Spades"], "total": 8, "type": "DealerRevealed"}
+{"round": 13, "seat": 0, "card": [5, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 13, "seat": 0, "card": [4, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 13, "seat": 1, "outcome": "lose", "payout": -1.0, "player_total": 15, "dealer_total": 17, "hand": 0, "type": "HandResult"}
+{"round": 13, "seat": 2, "outcome": "win", "payout": 1.0, "player_total": 20, "dealer_total": 17, "hand": 0, "type": "HandResult"}
+{"round": 13, "seat": 3, "outcome": "win", "payout": 1.0, "player_total": 19, "dealer_total": 17, "hand": 0, "type": "HandResult"}
+{"round": 13, "bankrolls": {"1": -4.0, "2": -2.0, "3": -2.5}, "type": "RoundSettled"}
+{"round": 14, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 14, "seat": 1, "card": [10, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 14, "seat": 2, "card": [9, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 14, "seat": 3, "card": [12, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 14, "seat": 0, "card": [5, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 14, "seat": 1, "card": [11, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 14, "seat": 2, "card": [11, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 14, "seat": 3, "card": [14, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 14, "seat": 0, "card": [7, "Clubs"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 14, "seat": 1, "action": "stand", "total": 20, "hand": 0, "type": "SeatAction"}
+{"round": 14, "seat": 2, "action": "stand", "total": 19, "hand": 0, "type": "SeatAction"}
+{"round": 14, "card": [7, "Clubs"], "total": 12, "type": "DealerRevealed"}
+{"round": 14, "seat": 0, "card": [2, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 14, "seat": 0, "card": [8, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 14, "seat": 1, "outcome": "win", "payout": 1.0, "player_total": 20, "dealer_total": 22, "hand": 0, "type": "HandResult"}
+{"round": 14, "seat": 2, "outcome": "win", "payout": 1.0, "player_total": 19, "dealer_total": 22, "hand": 0, "type": "HandResult"}
+{"round": 14, "seat": 3, "outcome": "blackjack", "payout": 1.5, "player_total": 21, "dealer_total": 22, "hand": 0, "type": "HandResult"}
+{"round": 14, "bankrolls": {"1": -3.0, "2": -1.0, "3": -1.0}, "type": "RoundSettled"}
+{"round": 15, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 15, "seat": 1, "card": [10, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 15, "seat": 2, "card": [2, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 15, "seat": 3, "card": [8, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 15, "seat": 0, "card": [12, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 15, "seat": 1, "card": [9, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 15, "seat": 2, "card": [13, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 15, "seat": 3, "card": [3, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 15, "seat": 0, "card": [14, "Diamonds"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 15, "card": [14, "Diamonds"], "total": 21, "type": "DealerRevealed"}
+{"round": 15, "seat": 1, "outcome": "lose", "payout": -1.0, "player_total": 19, "dealer_total": 21, "hand": 0, "type": "HandResult"}
+{"round": 15, "seat": 2, "outcome": "lose", "payout": -1.0, "player_total": 12, "dealer_total": 21, "hand": 0, "type": "HandResult"}
+{"round": 15, "seat": 3, "outcome": "lose", "payout": -1.0, "player_total": 11, "dealer_total": 21, "hand": 0, "type": "HandResult"}
+{"round": 15, "bankrolls": {"1": -4.0, "2": -2.0, "3": -2.0}, "type": "RoundSettled"}
+{"round": 16, "cards": 52, "type": "ShoeShuffled"}
+{"round": 16, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 16, "seat": 1, "card": [3, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 16, "seat": 2, "card": [7, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 16, "seat": 3, "card": [9, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 16, "seat": 0, "card": [4, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 16, "seat": 1, "card": [3, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 16, "seat": 2, "card": [12, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 16, "seat": 3, "card": [4, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 16, "seat": 0, "card": [3, "Hearts"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 16, "seat": 1, "hand": 0, "new_hand": 1, "type": "HandSplit"}
+{"round": 16, "seat": 1, "card": [14, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 16, "seat": 1, "card": [12, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 16, "seat": 1, "action": "hit", "total": 14, "hand": 0, "type": "SeatAction"}
+{"round": 16, "seat": 1, "action": "stand", "total": 14, "hand": 0, "type": "SeatAction"}
+{"round": 16, "seat": 1, "card": [9, "Diamonds"], "face_up": true, "hand": 1, "type": "CardDealt"}
+{"round": 16, "seat": 1, "action": "stand", "total": 12, "hand": 1, "type": "SeatAction"}
+{"round": 16, "seat": 2, "action": "stand", "total": 17, "hand": 0, "type": "SeatAction"}
+{"round": 16, "seat": 3, "card": [14, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 16, "seat": 3, "action": "hit", "total": 14, "hand": 0, "type": "SeatAction"}
+{"round": 16, "seat": 3, "card": [3, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 16, "seat": 3, "action": "hit", "total": 17, "hand": 0, "type": "SeatAction"}
+{"round": 16, "seat": 3, "action": "stand", "total": 17, "hand": 0, "type": "SeatAction"}
+{"round": 16, "card": [3, "Hearts"], "total": 7, "type": "DealerRevealed"}
+{"round": 16, "seat": 0, "card": [5, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 16, "seat": 0, "card": [8, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 16, "seat": 1, "outcome": "lose", "payout": -1.0, "player_total": 14, "dealer_total": 20, "hand": 0, "type": "HandResult"}
+{"round": 16, "seat": 1, "outcome": "lose", "payout": -1.0, "player_total": 12, "dealer_total": 20, "hand": 1, "type": "HandResult"}
+{"round": 16, "seat": 2, "outcome": "lose", "payout": -1.0, "player_total": 17, "dealer_total": 20, "hand": 0, "type": "HandResult"}
+{"round": 16, "seat": 3, "outcome": "lose", "payout": -1.0, "player_total": 17, "dealer_total": 20, "hand": 0, "type": "HandResult"}
+{"round": 16, "bankrolls": {"1": -6.0, "2": -3.0, "3": -3.0}, "type": "RoundSettled"}
+{"round": 17, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 17, "seat": 1, "card": [10, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 17, "seat": 2, "card": [2, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 17, "seat": 3, "card": [14, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 17, "seat": 0, "card": [13, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 17, "seat": 1, "card": [6, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 17, "seat": 2, "card": [8, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 17, "seat": 3, "card": [11, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 17, "seat": 0, "card": [5, "Clubs"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 17, "seat": 1, "card": [6, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 17, "seat": 1, "action": "hit", "total": 22, "hand": 0, "type": "SeatAction"}
+{"round": 17, "seat": 2, "card": [12, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 17, "seat": 2, "action": "hit", "total": 20, "hand": 0, "type": "SeatAction"}
+{"round": 17, "seat": 2, "action": "stand", "total": 20, "hand": 0, "type": "SeatAction"}
+{"round": 17, "card": [5, "Clubs"], "total": 15, "type": "DealerRevealed"}
+{"round": 17, "seat": 0, "card": [7, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 17, "seat": 1, "outcome": "bust", "payout": -1.0, "player_total": 22, "dealer_total": 22, "hand": 0, "type": "HandResult"}
+{"round": 17, "seat": 2, "outcome": "win", "payout": 1.0, "player_total": 20, "dealer_total": 22, "hand": 0, "type": "HandResult"}
+{"round": 17, "seat": 3, "outcome": "blackjack", "payout": 1.5, "player_total": 21, "dealer_total": 22, "hand": 0, "type": "HandResult"}
+{"round": 17, "bankrolls": {"1": -7.0, "2": -2.0, "3": -1.5}, "type": "RoundSettled"}
+{"round": 18, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 18, "seat": 1, "card": [11, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 18, "seat": 2, "card": [7, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 18, "seat": 3, "card": [5, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 18, "seat": 0, "card": [7, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 18, "seat": 1, "card": [2, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 18, "seat": 2, "card": [6, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 18, "seat": 3, "card": [13, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 18, "seat": 0, "card": [13, "Diamonds"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 18, "seat": 1, "card": [8, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 18, "seat": 1, "action": "hit", "total": 20, "hand": 0, "type": "SeatAction"}
+{"round": 18, "seat": 1, "action": "stand", "total": 20, "hand": 0, "type": "SeatAction"}
+{"round": 18, "seat": 2, "action": "stand", "total": 13, "hand": 0, "type": "SeatAction"}
+{"round": 18, "seat": 3, "action": "stand", "total": 15, "hand": 0, "type": "SeatAction"}
+{"round": 18, "card": [13, "Diamonds"], "total": 17, "type": "DealerRevealed"}
+{"round": 18, "seat": 1, "outcome": "win", "payout": 1.0, "player_total": 20, "dealer_total": 17, "hand": 0, "type": "HandResult"}
+{"round": 18, "seat": 2, "outcome": "lose", "payout": -1.0, "player_total": 13, "dealer_total": 17, "hand": 0, "type": "HandResult"}
+{"round": 18, "seat": 3, "outcome": "lose", "payout": -1.0, "player_total": 15, "dealer_total": 17, "hand": 0, "type": "HandResult"}
+{"round": 18, "bankrolls": {"1": -6.0, "2": -3.0, "3": -2.5}, "type": "RoundSettled"}
+{"round": 19, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 19, "seat": 1, "card": [10, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 19, "seat": 2, "card": [2, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 19, "seat": 3, "card": [6, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 19, "seat": 0, "card": [5, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 19, "seat": 1, "card": [14, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 19, "seat": 2, "card": [13, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 19, "seat": 3, "card": [11, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 19, "seat": 0, "card": [2, "Spades"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 19, "seat": 2, "action": "stand", "total": 12, "hand": 0, "type": "SeatAction"}
+{"round": 19, "seat": 3, "action": "stand", "total": 16, "hand": 0, "type": "SeatAction"}
+{"round": 19, "card": [2, "Spades"], "total": 7, "type": "DealerRevealed"}
+{"round": 19, "seat": 0, "card": [10, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 19, "seat": 1, "outcome": "blackjack", "payout": 1.5, "player_total": 21, "dealer_total": 17, "hand": 0, "type": "HandResult"}
+{"round": 19, "seat": 2, "outcome": "lose", "payout": -1.0, "player_total": 12, "dealer_total": 17, "hand": 0, "type": "HandResult"}
+{"round": 19, "seat": 3, "outcome": "lose", "payout": -1.0, "player_total": 16, "dealer_total": 17, "hand": 0, "type": "HandResult"}
+{"round": 19, "bankrolls": {"1": -4.5, "2": -4.0, "3": -3.5}, "type": "RoundSettled"}
+{"round": 20, "cards": 52, "type": "ShoeShuffled"}
+{"round": 20, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 20, "seat": 1, "card": [13, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 20, "seat": 2, "card": [14, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 20, "seat": 3, "card": [7, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 20, "seat": 0, "card": [8, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 20, "seat": 1, "card": [5, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 20, "seat": 2, "card": [13, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 20, "seat": 3, "card": [7, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 20, "seat": 0, "card": [8, "Clubs"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 20, "seat": 1, "card": [12, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 20, "seat": 1, "action": "hit", "total": 25, "hand": 0, "type": "SeatAction"}
+{"round": 20, "seat": 3, "card": [3, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 20, "seat": 3, "action": "hit", "total": 17, "hand": 0, "type": "SeatAction"}
+{"round": 20, "seat": 3, "action": "stand", "total": 17, "hand": 0, "type": "SeatAction"}
+{"round": 20, "card": [8, "Clubs"], "total": 16, "type": "DealerRevealed"}
+{"round": 20, "seat": 0, "card": [9, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 20, "seat": 1, "outcome": "bust", "payout": -1.0, "player_total": 25, "dealer_total": 25, "hand": 0, "type": "HandResult"}
+{"round": 20, "seat": 2, "outcome": "blackjack", "payout": 1.5, "player_total": 21, "dealer_total": 25, "hand": 0, "type": "HandResult"}
+{"round": 20, "seat": 3, "outcome": "win", "payout": 1.0, "player_total": 17, "dealer_total": 25, "hand": 0, "type": "HandResult"}
+{"round": 20, "bankrolls": {"1": -5.5, "2": -2.5, "3": -2.5}, "type": "RoundSettled"}
+{"round": 21, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 21, "seat": 1, "card": [2, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 21, "seat": 2, "card": [14, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 21, "seat": 3, "card": [8, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 21, "seat": 0, "card": [10, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 21, "seat": 1, "card": [12, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 21, "seat": 2, "card": [13, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 21, "seat": 3, "card": [4, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 21, "seat": 0, "card": [10, "Hearts"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 21, "seat": 1, "card": [10, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 21, "seat": 1, "action": "hit", "total": 22, "hand": 0, "type": "SeatAction"}
+{"round": 21, "seat": 3, "card": [3, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 21, "seat": 3, "action": "hit", "total": 15, "hand": 0, "type": "SeatAction"}
+{"round": 21, "seat": 3, "action": "stand", "total": 15, "hand": 0, "type": "SeatAction"}
+{"round": 21, "card": [10, "Hearts"], "total": 20, "type": "DealerRevealed"}
+{"round": 21, "seat": 1, "outcome": "bust", "payout": -1.0, "player_total": 22, "dealer_total": 20, "hand": 0, "type": "HandResult"}
+{"round": 21, "seat": 2, "outcome": "blackjack", "payout": 1.5, "player_total": 21, "dealer_total": 20, "hand": 0, "type": "HandResult"}
+{"round": 21, "seat": 3, "outcome": "lose", "payout": -1.0, "player_total": 15, "dealer_total": 20, "hand": 0, "type": "HandResult"}
+{"round": 21, "bankrolls": {"1": -6.5, "2": -1.0, "3": -3.5}, "type": "RoundSettled"}
+{"round": 22, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 22, "seat": 1, "card": [11, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 22, "seat": 2, "card": [9, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 22, "seat": 3, "card": [7, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 22, "seat": 0, "card": [5, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 22, "seat": 1, "card": [2, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 22, "seat": 2, "card": [11, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 22, "seat": 3, "card": [6, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 22, "seat": 0, "card": [13, "Hearts"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 22, "seat": 1, "action": "stand", "total": 12, "hand": 0, "type": "SeatAction"}
+{"round": 22, "seat": 2, "action": "stand", "total": 19, "hand": 0, "type": "SeatAction"}
+{"round": 22, "seat": 3, "card": [4, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 22, "seat": 3, "action": "hit", "total": 17, "hand": 0, "type": "SeatAction"}
+{"round": 22, "seat": 3, "action": "stand", "total": 17, "hand": 0, "type": "SeatAction"}
+{"round": 22, "card": [13, "Hearts"], "total": 15, "type": "DealerRevealed"}
+{"round": 22, "seat": 0, "card": [9, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 22, "seat": 1, "outcome": "win", "payout": 1.0, "player_total": 12, "dealer_total": 24, "hand": 0, "type": "HandResult"}
+{"round": 22, "seat": 2, "outcome": "win", "payout": 1.0, "player_total": 19, "dealer_total": 24, "hand": 0, "type": "HandResult"}
+{"round": 22, "seat": 3, "outcome": "win", "payout": 1.0, "player_total": 17, "dealer_total": 24, "hand": 0, "type": "HandResult"}
+{"round": 22, "bankrolls": {"1": -5.5, "2": 0.0, "3": -2.5}, "type": "RoundSettled"}
+{"round": 23, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 23, "seat": 1, "card": [4, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 23, "seat": 2, "card": [11, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 23, "seat": 3, "card": [9, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 23, "seat": 0, "card": [4, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 23, "seat": 1, "card": [14, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 23, "seat": 2, "card": [8, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 23, "seat": 3, "card": [10, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 23, "seat": 0, "card": [3, "Diamonds"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 23, "seat": 1, "card": [2, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 23, "seat": 1, "action": "double", "total": 17, "hand": 0, "type": "SeatAction"}
+{"round": 23, "seat": 2, "action": "stand", "total": 18, "hand": 0, "type": "SeatAction"}
+{"round": 23, "seat": 3, "action": "stand", "total": 19, "hand": 0, "type": "SeatAction"}
+{"round": 23, "card": [3, "Diamonds"], "total": 7, "type": "DealerRevealed"}
+{"round": 23, "seat": 0, "card": [5, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 23, "seat": 0, "card": [6, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 23, "seat": 1, "outcome": "lose", "payout": -2.0, "player_total": 17, "dealer_total": 18, "hand": 0, "type": "HandResult"}
+{"round": 23, "seat": 2, "outcome": "push", "payout": 0.0, "player_total": 18, "dealer_total": 18, "hand": 0, "type": "HandResult"}
+{"round": 23, "seat": 3, "outcome": "win", "payout": 1.0, "player_total": 19, "dealer_total": 18, "hand": 0, "type": "HandResult"}
+{"round": 23, "bankrolls": {"1": -7.5, "2": 0.0, "3": -1.5}, "type": "RoundSettled"}
+{"round": 24, "cards": 52, "type": "ShoeShuffled"}
+{"round": 24, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 24, "seat": 1, "card": [14, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 24, "seat": 2, "card": [12, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 24, "seat": 3, "card": [8, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 24, "seat": 0, "card": [7, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 24, "seat": 1, "card": [10, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 24, "seat": 2, "card": [13, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 24, "seat": 3, "card": [11, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 24, "seat": 0, "card": [8, "Hearts"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 24, "seat": 2, "action": "stand", "total": 20, "hand": 0, "type": "SeatAction"}
+{"round": 24, "seat": 3, "action": "stand", "total": 18, "hand": 0, "type": "SeatAction"}
+{"round": 24, "card": [8, "Hearts"], "total": 15, "type": "DealerRevealed"}
+{"round": 24, "seat": 0, "card": [9, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 24, "seat": 1, "outcome": "blackjack", "payout": 1.5, "player_total": 21, "dealer_total": 24, "hand": 0, "type": "HandResult"}
+{"round": 24, "seat": 2, "outcome": "win", "payout": 1.0, "player_total": 20, "dealer_total": 24, "hand": 0, "type": "HandResult"}
+{"round": 24, "seat": 3, "outcome": "win", "payout": 1.0, "player_total": 18, "dealer_total": 24, "hand": 0, "type": "HandResult"}
+{"round": 24, "bankrolls": {"1": -6.0, "2": 1.0, "3": -0.5}, "type": "RoundSettled"}
+{"round": 25, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 25, "seat": 1, "card": [4, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 25, "seat": 2, "card": [2, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 25, "seat": 3, "card": [6, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 25, "seat": 0, "card": [13, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 25, "seat": 1, "card": [11, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 25, "seat": 2, "card": [10, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 25, "seat": 3, "card": [10, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 25, "seat": 0, "card": [9, "Hearts"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 25, "seat": 1, "card": [2, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 25, "seat": 1, "action": "hit", "total": 16, "hand": 0, "type": "SeatAction"}
+{"round": 25, "seat": 1, "card": [3, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 25, "seat": 1, "action": "hit", "total": 19, "hand": 0, "type": "SeatAction"}
+{"round": 25, "seat": 1, "action": "stand", "total": 19, "hand": 0, "type": "SeatAction"}
+{"round": 25, "seat": 2, "action": "stand", "total": 12, "hand": 0, "type": "SeatAction"}
+{"round": 25, "seat": 3, "action": "stand", "total": 16, "hand": 0, "type": "SeatAction"}
+{"round": 25, "card": [9, "Hearts"], "total": 19, "type": "DealerRevealed"}
+{"round": 25, "seat": 1, "outcome": "push", "payout": 0.0, "player_total": 19, "dealer_total": 19, "hand": 0, "type": "HandResult"}
+{"round": 25, "seat": 2, "outcome": "lose", "payout": -1.0, "player_total": 12, "dealer_total": 19, "hand": 0, "type": "HandResult"}
+{"round": 25, "seat": 3, "outcome": "lose", "payout": -1.0, "player_total": 16, "dealer_total": 19, "hand": 0, "type": "HandResult"}
+{"round": 25, "bankrolls": {"1": -6.0, "2": 0.0, "3": -1.5}, "type": "RoundSettled"}
+{"round": 26, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 26, "seat": 1, "card": [3, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 26, "seat": 2, "card": [7, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 26, "seat": 3, "card": [6, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 26, "seat": 0, "card": [9, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 26, "seat": 1, "card": [13, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 26, "seat": 2, "card": [14, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 26, "seat": 3, "card": [7, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 26, "seat": 0, "card": [6, "Diamonds"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 26, "seat": 1, "card": [5, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 26, "seat": 1, "action": "hit", "total": 18, "hand": 0, "type": "SeatAction"}
+{"round": 26, "seat": 1, "action": "stand", "total": 18, "hand": 0, "type": "SeatAction"}
+{"round": 26, "seat": 2, "action": "stand", "total": 18, "hand": 0, "type": "SeatAction"}
+{"round": 26, "seat": 3, "card": [8, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 26, "seat": 3, "action": "hit", "total": 21, "hand": 0, "type": "SeatAction"}
+{"round": 26, "card": [6, "Diamonds"], "total": 15, "type": "DealerRevealed"}
+{"round": 26, "seat": 0, "card": [5, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 26, "seat": 1, "outcome": "lose", "payout": -1.0, "player_total": 18, "dealer_total": 20, "hand": 0, "type": "HandResult"}
+{"round": 26, "seat": 2, "outcome": "lose", "payout": -1.0, "player_total": 18, "dealer_total": 20, "hand": 0, "type": "HandResult"}
+{"round": 26, "seat": 3, "outcome": "win", "payout": 1.0, "player_total": 21, "dealer_total": 20, "hand": 0, "type": "HandResult"}
+{"round": 26, "bankrolls": {"1": -7.0, "2": -1.0, "3": -0.5}, "type": "RoundSettled"}
+{"round": 27, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 27, "seat": 1, "card": [10, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 27, "seat": 2, "card": [3, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 27, "seat": 3, "card": [3, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 27, "seat": 0, "card": [2, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 27, "seat": 1, "card": [4, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 27, "seat": 2, "card": [5, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 27, "seat": 3, "card": [2, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 27, "seat": 0, "card": [6, "Spades"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 27, "seat": 1, "action": "stand", "total": 14, "hand": 0, "type": "SeatAction"}
+{"round": 27, "seat": 2, "card": [4, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 27, "seat": 2, "action": "hit", "total": 12, "hand": 0, "type": "SeatAction"}
+{"round": 27, "seat": 2, "action": "stand", "total": 12, "hand": 0, "type": "SeatAction"}
+{"round": 27, "seat": 3, "card": [14, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 27, "seat": 3, "action": "hit", "total": 16, "hand": 0, "type": "SeatAction"}
+{"round": 27, "seat": 3, "action": "stand", "total": 16, "hand": 0, "type": "SeatAction"}
+{"round": 27, "card": [6, "Spades"], "total": 8, "type": "DealerRevealed"}
+{"round": 27, "seat": 0, "card": [14, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 27, "seat": 1, "outcome": "lose", "payout": -1.0, "player_total": 14, "dealer_total": 19, "hand": 0, "type": "HandResult"}
+{"round": 27, "seat": 2, "outcome": "lose", "payout": -1.0, "player_total": 12, "dealer_total": 19, "hand": 0, "type": "HandResult"}
+{"round": 27, "seat": 3, "outcome": "lose", "payout": -1.0, "player_total": 16, "dealer_total": 19, "hand": 0, "type": "HandResult"}
+{"round": 27, "bankrolls": {"1": -8.0, "2": -2.0, "3": -1.5}, "type": "RoundSettled"}
+{"round": 28, "cards": 52, "type": "ShoeShuffled"}
+{"round": 28, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 28, "seat": 1, "card": [3, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 28, "seat": 2, "card": [13, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 28, "seat": 3, "card": [10, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 28, "seat": 0, "card": [7, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 28, "seat": 1, "card": [11, "Clubs"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 28, "seat": 2, "card": [5, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 28, "seat": 3, "card": [8, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 28, "seat": 0, "card": [6, "Clubs"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 28, "seat": 1, "card": [9, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 28, "seat": 1, "action": "hit", "total": 22, "hand": 0, "type": "SeatAction"}
+{"round": 28, "seat": 2, "action": "stand", "total": 15, "hand": 0, "type": "SeatAction"}
+{"round": 28, "seat": 3, "action": "stand", "total": 18, "hand": 0, "type": "SeatAction"}
+{"round": 28, "card": [6, "Clubs"], "total": 13, "type": "DealerRevealed"}
+{"round": 28, "seat": 0, "card": [8, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 28, "seat": 1, "outcome": "bust", "payout": -1.0, "player_total": 22, "dealer_total": 21, "hand": 0, "type": "HandResult"}
+{"round": 28, "seat": 2, "outcome": "lose", "payout": -1.0, "player_total": 15, "dealer_total": 21, "hand": 0, "type": "HandResult"}
+{"round": 28, "seat": 3, "outcome": "lose", "payout": -1.0, "player_total": 18, "dealer_total": 21, "hand": 0, "type": "HandResult"}
+{"round": 28, "bankrolls": {"1": -9.0, "2": -3.0, "3": -2.5}, "type": "RoundSettled"}
+{"round": 29, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 29, "seat": 1, "card": [2, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 29, "seat": 2, "card": [6, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 29, "seat": 3, "card": [4, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 29, "seat": 0, "card": [3, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 29, "seat": 1, "card": [2, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 29, "seat": 2, "card": [11, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 29, "seat": 3, "card": [3, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 29, "seat": 0, "card": [4, "Clubs"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 29, "seat": 1, "hand": 0, "new_hand": 1, "type": "HandSplit"}
+{"round": 29, "seat": 1, "card": [14, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 29, "seat": 1, "card": [10, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 29, "seat": 1, "action": "hit", "total": 13, "hand": 0, "type": "SeatAction"}
+{"round": 29, "seat": 1, "action": "stand", "total": 13, "hand": 0, "type": "SeatAction"}
+{"round": 29, "seat": 1, "card": [9, "Clubs"], "face_up": true, "hand": 1, "type": "CardDealt"}
+{"round": 29, "seat": 1, "card": [2, "Spades"], "face_up": true, "hand": 1, "type": "CardDealt"}
+{"round": 29, "seat": 1, "action": "double", "total": 13, "hand": 1, "type": "SeatAction"}
+{"round": 29, "seat": 2, "action": "stand", "total": 16, "hand": 0, "type": "SeatAction"}
+{"round": 29, "seat": 3, "card": [7, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 29, "seat": 3, "action": "hit", "total": 14, "hand": 0, "type": "SeatAction"}
+{"round": 29, "seat": 3, "card": [12, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 29, "seat": 3, "action": "hit", "total": 24, "hand": 0, "type": "SeatAction"}
+{"round": 29, "card": [4, "Clubs"], "total": 7, "type": "DealerRevealed"}
+{"round": 29, "seat": 0, "card": [8, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 29, "seat": 0, "card": [3, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 29, "seat": 1, "outcome": "lose", "payout": -1.0, "player_total": 13, "dealer_total": 18, "hand": 0, "type": "HandResult"}
+{"round": 29, "seat": 1, "outcome": "lose", "payout": -2.0, "player_total": 13, "dealer_total": 18, "hand": 1, "type": "HandResult"}
+{"round": 29, "seat": 2, "outcome": "lose", "payout": -1.0, "player_total": 16, "dealer_total": 18, "hand": 0, "type": "HandResult"}
+{"round": 29, "seat": 3, "outcome": "bust", "payout": -1.0, "player_total": 24, "dealer_total": 18, "hand": 0, "type": "HandResult"}
+{"round": 29, "bankrolls": {"1": -12.0, "2": -4.0, "3": -3.5}, "type": "RoundSettled"}
+{"round": 30, "players": [1, 2, 3], "type": "RoundStarted"}
+{"round": 30, "seat": 1, "card": [5, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 30, "seat": 2, "card": [10, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 30, "seat": 3, "card": [5, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 30, "seat": 0, "card": [14, "Spades"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 30, "seat": 1, "card": [6, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 30, "seat": 2, "card": [4, "Diamonds"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 30, "seat": 3, "card": [13, "Hearts"], "face_up": true, "hand": 0, "type": "CardDealt"}
+{"round": 30, "seat": 0, "card": [13, "Spades"], "face_up": false, "hand": 0, "type": "CardDealt"}
+{"round": 30, "card": [13, "Spades"], "total": 21, "type": "DealerRevealed"}
+{"round": 30, "seat": 1, "outcome": "lose", "payout": -1.0, "player_total": 11, "dealer_total": 21, "hand": 0, "type": "HandResult"}
+{"round": 30, "seat": 2, "outcome": "lose", "payout": -1.0, "player_total": 14, "dealer_total": 21, "hand": 0, "type": "HandResult"}
+{"round": 30, "seat": 3, "outcome": "lose", "payout": -1.0, "player_total": 15, "dealer_total": 21, "hand": 0, "type": "HandResult"}
+{"round": 30, "bankrolls": {"1": -13.0, "2": -5.0, "3": -4.5}, "type": "RoundSettled"}
+{"round": 30, "winner": 3, "total_rounds": 30, "type": "GameOver"}
