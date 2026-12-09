@@ -5,7 +5,10 @@
   round cap). A link with neither `game` nor `mode`, the shape every link had
   before, keeps its old defaults (the server engine, the 1M cap); no other
   link gets them. A War game run on the server writes no `game` and no
-  `engine`, so its link replays on the server.
+  `engine`, so its link replays on the server. A Blackjack single link
+  without `engine` plays on the server; one with engine=v2 plays only in the
+  browser, and is never sent to the server, not even when the browser
+  engine can't run.
 - The round banner counts a crowd of eliminations instead of naming each.
 - A short game's speed labels say how long it really plays.
 - The rounds estimate is built from measured cells only, and every players
@@ -78,8 +81,42 @@ class WebHelpersTest(unittest.TestCase):
     def test_blackjack_and_batch_links_never_get_the_legacy_defaults(self):
         for name, config in self.out["modern"].items():
             with self.subTest(link=name):
-                self.assertNotIn("engine", config)
                 self.assertNotIn("maxRounds", config)
+        self.assertNotIn("engine", self.out["modern"]["warBatch"])
+
+    def test_blackjack_single_links_name_their_engine(self):
+        links = self.out["blackjackLinks"]
+        # Written before Blackjack ran in the browser: the server's engine.
+        self.assertEqual(links["old"]["engine"], "v1")
+        self.assertEqual(links["v2"]["engine"], "v2")
+        self.assertEqual(links["v2"]["players"], 1000)
+        # Without run=1 a link only fills the form; Simulate picks the engine.
+        self.assertNotIn("engine", links["prefill"])
+        self.assertIn("engine=v2&", self.out["roundTrips"]["blackjackSingleV2"]["query"])
+        self.assertNotIn("engine=", self.out["roundTrips"]["blackjackSingleServer"]["query"])
+        self.assertNotIn("engine=", self.out["serverBlackjack"])
+
+    def test_engine_choice_for_a_simulate(self):
+        pick = self.out["pick"]
+        free = {"engine": "v2", "linked": False}
+        server = {"engine": "v1", "linked": False}
+        # A fresh Simulate prefers the browser engine and may fall back.
+        self.assertEqual(pick["blackjack:null:true"], free)
+        self.assertEqual(pick["blackjack:null:false"], server)
+        self.assertEqual(pick["war:null:true"], free)
+        # A link without engine=v2 plays on the server.
+        self.assertEqual(pick["blackjack:v1:true"], server)
+        self.assertEqual(pick["war:v1:true"], server)
+        # A Blackjack v2 link (or a v2 row's Replay) is pinned to the browser
+        # engine, with or without WebAssembly: the page refuses rather than
+        # fall back.
+        for wasm in ("true", "false"):
+            self.assertEqual(pick[f"blackjack:v2:{wasm}"], {"engine": "v2", "linked": True})
+        # War's v2 links fall back as they always have.
+        self.assertEqual(pick["war:v2:true"], free)
+        self.assertEqual(pick["war:v2:false"], server)
+        # A batch runs where the server runs it.
+        self.assertEqual(pick["blackjackBatch"], server)
 
     # ------------------------------------------------------------- banner
 
