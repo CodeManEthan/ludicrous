@@ -8,6 +8,214 @@ let wasm_bindgen = (function(exports) {
     }
 
     /**
+     * The prepare pass as a resumable job. `blackjackPrepare()` is the
+     * one-call form.
+     */
+    class BlackjackPrepareJob {
+        __destroy_into_raw() {
+            const ptr = this.__wbg_ptr;
+            this.__wbg_ptr = 0;
+            BlackjackPrepareJobFinalization.unregister(this);
+            return ptr;
+        }
+        free() {
+            const ptr = this.__destroy_into_raw();
+            wasm.__wbg_blackjackpreparejob_free(ptr, 0);
+        }
+        /**
+         * @returns {boolean}
+         */
+        done() {
+            const ret = wasm.blackjackpreparejob_done(this.__wbg_ptr);
+            return ret !== 0;
+        }
+        /**
+         * Hand the finished pass over. Plays any rounds still to go first.
+         * @returns {BlackjackPrepared}
+         */
+        finish() {
+            const ptr = this.__destroy_into_raw();
+            const ret = wasm.blackjackpreparejob_finish(ptr);
+            return BlackjackPrepared.__wrap(ret);
+        }
+        /**
+         * `strategies` is a comma-separated list of registered names, assigned
+         * to seats round-robin. `sample_rounds` are the chart's x values,
+         * ascending; rounds past the end of the session are ignored.
+         * @param {number} seats
+         * @param {number} decks
+         * @param {number} rounds
+         * @param {string} strategies
+         * @param {number} seed
+         * @param {Uint32Array} sample_rounds
+         */
+        constructor(seats, decks, rounds, strategies, seed, sample_rounds) {
+            const ptr0 = passStringToWasm0(strategies, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ptr1 = passArray32ToWasm0(sample_rounds, wasm.__wbindgen_malloc);
+            const len1 = WASM_VECTOR_LEN;
+            const ret = wasm.blackjackpreparejob_new(seats, decks, rounds, ptr0, len0, seed, ptr1, len1);
+            if (ret[2]) {
+                throw takeFromExternrefTable0(ret[1]);
+            }
+            this.__wbg_ptr = ret[0];
+            BlackjackPrepareJobFinalization.register(this, this.__wbg_ptr, this);
+            return this;
+        }
+        /**
+         * @returns {number}
+         */
+        round() {
+            const ret = wasm.blackjackpreparejob_round(this.__wbg_ptr);
+            return ret >>> 0;
+        }
+        /**
+         * Play about `budget` more hands (seats x rounds; always at least one
+         * round). True once the session is over.
+         * @param {number} budget
+         * @returns {boolean}
+         */
+        step(budget) {
+            const ret = wasm.blackjackpreparejob_step(this.__wbg_ptr, budget);
+            return ret !== 0;
+        }
+    }
+    if (Symbol.dispose) BlackjackPrepareJob.prototype[Symbol.dispose] = BlackjackPrepareJob.prototype.free;
+    exports.BlackjackPrepareJob = BlackjackPrepareJob;
+
+    /**
+     * A prepared session: summary, chart, and round-by-round playback.
+     */
+    class BlackjackPrepared {
+        static __wrap(ptr) {
+            const obj = Object.create(BlackjackPrepared.prototype);
+            obj.__wbg_ptr = ptr;
+            BlackjackPreparedFinalization.register(obj, obj.__wbg_ptr, obj);
+            return obj;
+        }
+        __destroy_into_raw() {
+            const ptr = this.__wbg_ptr;
+            this.__wbg_ptr = 0;
+            BlackjackPreparedFinalization.unregister(this);
+            return ptr;
+        }
+        free() {
+            const ptr = this.__destroy_into_raw();
+            wasm.__wbg_blackjackprepared_free(ptr, 0);
+        }
+        /**
+         * The chart's x values (rounds).
+         * @returns {Uint32Array}
+         */
+        chartRounds() {
+            const ret = wasm.blackjackprepared_chartRounds(this.__wbg_ptr);
+            var v1 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+            wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+            return v1;
+        }
+        /**
+         * Bankrolls in half units, sample-major: `[k * seats + s]`. Negative
+         * values are bankrolls like any other; there is no sentinel.
+         * @returns {Int32Array}
+         */
+        chartSeries() {
+            const ret = wasm.blackjackprepared_chartSeries(this.__wbg_ptr);
+            var v1 = getArrayI32FromWasm0(ret[0], ret[1]).slice();
+            wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+            return v1;
+        }
+        /**
+         * @returns {number}
+         */
+        get checkpointBytes() {
+            const ret = wasm.blackjackprepared_checkpointBytes(this.__wbg_ptr);
+            return ret >>> 0;
+        }
+        /**
+         * @returns {number}
+         */
+        get checkpointCount() {
+            const ret = wasm.blackjackprepared_checkpointCount(this.__wbg_ptr);
+            return ret >>> 0;
+        }
+        /**
+         * @returns {number}
+         */
+        get checkpointInterval() {
+            const ret = wasm.blackjackprepared_checkpointInterval(this.__wbg_ptr);
+            return ret >>> 0;
+        }
+        /**
+         * The round the cursor sits on (tests use it to prove a step forward
+         * restored nothing).
+         * @returns {number}
+         */
+        get cursorRound() {
+            const ret = wasm.blackjackprepared_cursorRound(this.__wbg_ptr);
+            return ret >>> 0;
+        }
+        /**
+         * @returns {number}
+         */
+        get numSeats() {
+            const ret = wasm.blackjackprepared_numSeats(this.__wbg_ptr);
+            return ret >>> 0;
+        }
+        /**
+         * One round as the JSON the page renders. Round 0 (before the first
+         * deal) has no round data and returns `null`.
+         * @param {number} round
+         * @returns {string}
+         */
+        roundView(round) {
+            let deferred1_0;
+            let deferred1_1;
+            try {
+                const ret = wasm.blackjackprepared_roundView(this.__wbg_ptr, round);
+                deferred1_0 = ret[0];
+                deferred1_1 = ret[1];
+                return getStringFromWasm0(ret[0], ret[1]);
+            } finally {
+                wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+            }
+        }
+        /**
+         * @returns {number}
+         */
+        get rounds() {
+            const ret = wasm.blackjackprepared_rounds(this.__wbg_ptr);
+            return ret >>> 0;
+        }
+        /**
+         * Seat ids by final bankroll, highest first.
+         * @returns {Uint32Array}
+         */
+        standings() {
+            const ret = wasm.blackjackprepared_standings(this.__wbg_ptr);
+            var v1 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+            wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+            return v1;
+        }
+        /**
+         * @returns {string}
+         */
+        summaryJson() {
+            let deferred1_0;
+            let deferred1_1;
+            try {
+                const ret = wasm.blackjackprepared_summaryJson(this.__wbg_ptr);
+                deferred1_0 = ret[0];
+                deferred1_1 = ret[1];
+                return getStringFromWasm0(ret[0], ret[1]);
+            } finally {
+                wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+            }
+        }
+    }
+    if (Symbol.dispose) BlackjackPrepared.prototype[Symbol.dispose] = BlackjackPrepared.prototype.free;
+    exports.BlackjackPrepared = BlackjackPrepared;
+
+    /**
      * The prepare pass as a resumable job, so a worker can report progress and
      * honor a cancel between steps. `prepare()` below is the one-call form.
      *
@@ -382,6 +590,29 @@ let wasm_bindgen = (function(exports) {
     exports.bench_rounds = bench_rounds;
 
     /**
+     * One call: play the whole session and return it prepared.
+     * @param {number} seats
+     * @param {number} decks
+     * @param {number} rounds
+     * @param {string} strategies
+     * @param {number} seed
+     * @param {Uint32Array} sample_rounds
+     * @returns {BlackjackPrepared}
+     */
+    function blackjackPrepare(seats, decks, rounds, strategies, seed, sample_rounds) {
+        const ptr0 = passStringToWasm0(strategies, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passArray32ToWasm0(sample_rounds, wasm.__wbindgen_malloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.blackjackPrepare(seats, decks, rounds, ptr0, len0, seed, ptr1, len1);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return BlackjackPrepared.__wrap(ret[0]);
+    }
+    exports.blackjackPrepare = blackjackPrepare;
+
+    /**
      * Run a whole game once and keep what playback needs.
      *
      * `checkpoint_interval` is a hint: pass 0 (or a negative) to let the pass
@@ -472,6 +703,12 @@ let wasm_bindgen = (function(exports) {
         };
     }
 
+    const BlackjackPrepareJobFinalization = (typeof FinalizationRegistry === 'undefined')
+        ? { register: () => {}, unregister: () => {} }
+        : new FinalizationRegistry(ptr => wasm.__wbg_blackjackpreparejob_free(ptr, 1));
+    const BlackjackPreparedFinalization = (typeof FinalizationRegistry === 'undefined')
+        ? { register: () => {}, unregister: () => {} }
+        : new FinalizationRegistry(ptr => wasm.__wbg_blackjackprepared_free(ptr, 1));
     const WarPrepareJobFinalization = (typeof FinalizationRegistry === 'undefined')
         ? { register: () => {}, unregister: () => {} }
         : new FinalizationRegistry(ptr => wasm.__wbg_warpreparejob_free(ptr, 1));
@@ -525,10 +762,54 @@ let wasm_bindgen = (function(exports) {
         return cachedUint8ArrayMemory0;
     }
 
+    function passArray32ToWasm0(arg, malloc) {
+        const ptr = malloc(arg.length * 4, 4) >>> 0;
+        getUint32ArrayMemory0().set(arg, ptr / 4);
+        WASM_VECTOR_LEN = arg.length;
+        return ptr;
+    }
+
     function passArray8ToWasm0(arg, malloc) {
         const ptr = malloc(arg.length * 1, 1) >>> 0;
         getUint8ArrayMemory0().set(arg, ptr / 1);
         WASM_VECTOR_LEN = arg.length;
+        return ptr;
+    }
+
+    function passStringToWasm0(arg, malloc, realloc) {
+        if (realloc === undefined) {
+            const buf = cachedTextEncoder.encode(arg);
+            const ptr = malloc(buf.length, 1) >>> 0;
+            getUint8ArrayMemory0().subarray(ptr, ptr + buf.length).set(buf);
+            WASM_VECTOR_LEN = buf.length;
+            return ptr;
+        }
+
+        let len = arg.length;
+        let ptr = malloc(len, 1) >>> 0;
+
+        const mem = getUint8ArrayMemory0();
+
+        let offset = 0;
+
+        for (; offset < len; offset++) {
+            const code = arg.charCodeAt(offset);
+            if (code > 0x7F) break;
+            mem[ptr + offset] = code;
+        }
+        if (offset !== len) {
+            if (offset !== 0) {
+                arg = arg.slice(offset);
+            }
+            ptr = realloc(ptr, len, len = offset + arg.length * 3, 1) >>> 0;
+            const view = getUint8ArrayMemory0().subarray(ptr + offset, ptr + len);
+            const ret = cachedTextEncoder.encodeInto(arg, view);
+
+            offset += ret.written;
+            ptr = realloc(ptr, len, offset, 1) >>> 0;
+        }
+
+        WASM_VECTOR_LEN = offset;
         return ptr;
     }
 
@@ -542,6 +823,19 @@ let wasm_bindgen = (function(exports) {
     cachedTextDecoder.decode();
     function decodeText(ptr, len) {
         return cachedTextDecoder.decode(getUint8ArrayMemory0().subarray(ptr, ptr + len));
+    }
+
+    const cachedTextEncoder = new TextEncoder();
+
+    if (!('encodeInto' in cachedTextEncoder)) {
+        cachedTextEncoder.encodeInto = function (arg, view) {
+            const buf = cachedTextEncoder.encode(arg);
+            view.set(buf);
+            return {
+                read: arg.length,
+                written: buf.length
+            };
+        };
     }
 
     let WASM_VECTOR_LEN = 0;

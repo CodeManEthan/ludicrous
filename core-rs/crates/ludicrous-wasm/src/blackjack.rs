@@ -22,11 +22,13 @@
 
 use ludicrous_core::blackjack::{BlackjackGame, Checkpoint, Config, Summary};
 use ludicrous_core::cards::{rank, suit_name};
-use ludicrous_core::events::{push_half_units, Event, EventSink, NullSink};
+use ludicrous_core::events::{push_half_units, Event, EventSink};
 use ludicrous_core::Xoshiro256ss;
 use wasm_bindgen::prelude::*;
 
-type Quiet = BlackjackGame<Xoshiro256ss, NullSink>;
+/// The one game type here: the prepare pass plays with its capture off, a
+/// round view with it on. One instantiation of the engine instead of two
+/// (a quiet one and a capturing one) keeps about 11 KB out of the bundle.
 type Viewer = BlackjackGame<Xoshiro256ss, RoundCapture>;
 
 /// Ceiling on the whole checkpoint set. A 1,000-seat checkpoint is about
@@ -362,7 +364,7 @@ pub fn live_round_views(
 /// one-call form.
 #[wasm_bindgen]
 pub struct BlackjackPrepareJob {
-    g: Quiet,
+    g: Viewer,
     seats: usize,
     sample_rounds: Vec<u32>,
     next_sample: usize,
@@ -391,7 +393,12 @@ impl BlackjackPrepareJob {
     ) -> Result<BlackjackPrepareJob, JsError> {
         let cfg = parse_config(seats, decks, rounds, strategies).map_err(js_err)?;
         let seed = seed as u64;
-        let mut g = Quiet::new(cfg, Xoshiro256ss::from_seed(seed), seed);
+        let mut g = Viewer::with_sink(
+            cfg,
+            Xoshiro256ss::from_seed(seed),
+            seed,
+            RoundCapture::new(seats as usize),
+        );
         g.start();
         // Every checkpoint is the same size (the seats' tallies and two
         // random states), and the round count is known, so the interval is
