@@ -355,6 +355,26 @@ def run_simulation(config: dict) -> dict:
     return response
 
 
+U64_MAX = 2**64 - 1
+
+
+def v2_seed(seed: int) -> int:
+    """The u64 the browser engine plays for an integer seed: the page hands
+    its number to the Rust core, which takes it the way `as u64` does, so
+    below 0 is 0 and 2^64 and up is 2^64 - 1. A native Blackjack batch
+    starts from it, so a typed seed plays the same game in a batch as on
+    its own, and every row's seed replays its row."""
+    return min(max(seed, 0), U64_MAX)
+
+
+def hands_text(hands: int) -> str:
+    """A hand count to one decimal in millions, or in billions from where
+    the millions would print as 1,000.0: "510.0 million", "100.0 billion"."""
+    if hands >= 999_950_000:
+        return f"{hands / 1e9:,.1f} billion"
+    return f"{hands / 1e6:,.1f} million"
+
+
 def check_blackjack_budget(seats: int, rounds: int, games: int,
                            budget: int = BJ_HAND_BUDGET) -> None:
     """Refuse a Blackjack batch of more than `budget` hands.
@@ -368,7 +388,7 @@ def check_blackjack_budget(seats: int, rounds: int, games: int,
         return
     fits = budget // (seats * rounds)
     raise ValueError(
-        f"that batch is about {hands / 1e6:,.1f} million hands "
+        f"that batch is about {hands_text(hands)} hands "
         f"({games:,} games x {seats:,} seats x {rounds:,} rounds); the budget is "
         f"{budget / 1e6:,.0f} million. Fewer games, seats or rounds: "
         f"at {seats:,} seats and {rounds:,} rounds, up to {fits:,} games fit.")
@@ -480,10 +500,11 @@ def run_blackjack_batch_api(config: dict, progress=None, on_engine=None) -> dict
 
     if native_available():
         check_blackjack_budget(seats, rounds, games, BJ_NATIVE_HAND_BUDGET)
+        native_seed = v2_seed(base_seed)
         start_time = time.perf_counter()
         result = native_batch(
             ["--game", "blackjack", "--seats", str(seats), "--decks", str(decks),
-             "--rounds", str(rounds), "--games", str(games), "--seed", str(base_seed),
+             "--rounds", str(rounds), "--games", str(games), "--seed", str(native_seed),
              "--strategies", ",".join(strategies)],
             progress,
             started=lambda: on_engine and on_engine("v2"))
@@ -493,7 +514,7 @@ def run_blackjack_batch_api(config: dict, progress=None, on_engine=None) -> dict
             return {
                 "game": "blackjack",
                 "engine": "v2",
-                "config": batch_config,
+                "config": {**batch_config, "base_seed": native_seed},
                 "elapsed": elapsed,
                 "threads": result["threads"],
                 "aggregate": summarize_blackjack_batch(rows),

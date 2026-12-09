@@ -77,8 +77,8 @@ fn json_str(s: &str) -> String {
 }
 
 /// Run `games` games across `threads` workers, game i on seed
-/// `base_seed + i`, printing progress lines while they run. Rows come back
-/// in seed order.
+/// `base_seed + i` (wrapping past `u64::MAX` to 0), printing progress lines
+/// while they run. Rows come back in game order.
 fn run_parallel<T: Send>(
     games: u64,
     base_seed: u64,
@@ -97,7 +97,7 @@ fn run_parallel<T: Send>(
                 if i >= games {
                     break;
                 }
-                let seed = base_seed + i;
+                let seed = base_seed.wrapping_add(i);
                 let row = play(seed);
                 rows.lock().unwrap().push((seed, row));
                 done.fetch_add(1, Ordering::Relaxed);
@@ -127,7 +127,7 @@ fn run_parallel<T: Send>(
     });
 
     let mut rows = rows.into_inner().unwrap();
-    rows.sort_by_key(|r| r.0);
+    rows.sort_by_key(|r| r.0.wrapping_sub(base_seed));
     rows
 }
 

@@ -181,6 +181,35 @@ class TestNativeBlackjackBatch(unittest.TestCase):
                     "players": seats, "decks": decks, "rounds": rounds, "games": games,
                     "strategies": strategies, "base_seed": base})
 
+    def test_seeds_outside_u64_start_where_the_browser_engine_does(self):
+        # The browser engine plays a negative seed as 0 and one at or past
+        # 2^64 as 2^64 - 1 (the core's u64 takes the page's number the way
+        # Rust's `as u64` does). The batch starts there; past 2^64 - 1 its
+        # seeds wrap to 0, so every row's seed is its own game.
+        top = 2**64 - 1
+        strategies = ["basic", "hit-below-17"]
+        for seed, seeds in ((-5, [0, 1, 2]), (-(2**70), [0, 1, 2]), (2**64, [top, 0, 1]),
+                            (18446744073709552000, [top, 0, 1]), (str(top), [top, 0, 1]),
+                            (top - 1, [top - 1, top, 0])):
+            with self.subTest(seed=seed):
+                result = server.run_batch_api({
+                    "game": "blackjack", "players": 5, "decks": 2, "rounds": 30,
+                    "games": 3, "strategies": strategies, "seed": seed})
+                self.assertEqual(result["engine"], "v2")
+                self.assertEqual(result["config"]["base_seed"], seeds[0])
+                self.assertEqual(result["games"], [python_v2_row(5, 2, 30, strategies, s)
+                                                   for s in seeds])
+
+    def test_the_python_runner_keeps_a_negative_seed(self):
+        # The Python engine takes any integer, as it did before the native
+        # runner; its rows replay on the Python engine.
+        with without_native_runner():
+            result = server.run_batch_api({"game": "blackjack", "players": 2, "rounds": 5,
+                                           "games": 2, "seed": -5})
+        self.assertEqual(result["engine"], "v1")
+        self.assertEqual(result["config"]["base_seed"], -5)
+        self.assertEqual([row["seed"] for row in result["games"]], [-5, -4])
+
     def test_a_requested_engine_is_not_read(self):
         config = {"game": "blackjack", "players": 3, "rounds": 5, "games": 2, "seed": 4}
         want = server.run_batch_api(config)["games"]
@@ -220,7 +249,8 @@ class TestNativeBlackjackBatch(unittest.TestCase):
             "10,000 rounds, up to 50 games fit.")
         with self.assertRaises(ValueError) as caught:
             server.run_batch_api({**config, "games": 10_000})
-        self.assertIn("about 100,000.0 million hands", str(caught.exception))
+        self.assertIn("about 100.0 billion hands (10,000 games x 1,000 seats x 10,000 rounds)",
+                      str(caught.exception))
         # Past the Python budget, inside the native one: it runs.
         result = server.run_batch_api({"game": "blackjack", "players": 200, "decks": 16,
                                        "rounds": 100, "games": 501, "seed": 2})
@@ -429,6 +459,20 @@ class TestHandler(unittest.TestCase):
         status, _, body = self.post("/api/batch", config)
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["engine"], "v2")
+
+    @unittest.skipUnless(NATIVE, "bin/lud-batch is not built")
+    def test_both_routes_take_seeds_outside_u64(self):
+        top = 2**64 - 1
+        for seed, seeds in ((-5, [0, 1]), (2**64, [top, 0])):
+            config = {"game": "blackjack", "players": 3, "decks": 1, "rounds": 10,
+                      "games": 2, "seed": seed}
+            with self.subTest(seed=seed):
+                result = self.stream_lines(config)[-1]["result"]
+                status, _, body = self.post("/api/batch", config)
+                self.assertEqual(status, 200)
+                for got in (result, json.loads(body)):
+                    self.assertEqual(got["config"]["base_seed"], seeds[0])
+                    self.assertEqual([row["seed"] for row in got["games"]], seeds)
 
     def test_stream_names_the_python_engine_first(self):
         config = {"game": "blackjack", "players": 3, "rounds": 20, "games": 30, "seed": 8}

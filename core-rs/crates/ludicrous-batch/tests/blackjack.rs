@@ -1,5 +1,5 @@
 //! `lud-batch --game blackjack`: the binary's rows are the core's games, in
-//! seed order, on any thread count, and its refusals are the engine's.
+//! game order, on any thread count, and its refusals are the engine's.
 use std::process::{Command, Output};
 
 use ludicrous_core::blackjack::{simulate, Config, Strategy};
@@ -55,16 +55,19 @@ fn result_line(out: &Output) -> String {
 }
 
 #[test]
-fn rows_are_the_core_games_in_seed_order_on_any_thread_count() {
+fn rows_are_the_core_games_in_game_order_on_any_thread_count() {
     let names = ["basic", "never-bust", "hit-below-17", "basic"];
     let strategies: Vec<Strategy> = names.iter().map(|n| Strategy::from_name(n).unwrap()).collect();
     // The smallest shoes refill mid-round; 1,000 seats on 77 decks is the
     // widest table the page allows on its smallest shoe.
     for (seats, decks, rounds, games, base) in
-        [(12u32, 1u32, 60u32, 9u64, 0u64), (5, 6, 100, 7, 4_294_967_290), (1000, 77, 3, 3, 11)]
+        [(12u32, 1u32, 60u32, 9u64, 0u64), (5, 6, 100, 7, 4_294_967_290), (1000, 77, 3, 3, 11),
+         (4, 2, 20, 5, u64::MAX - 1)]
     {
         let cfg = Config::new(seats, decks, rounds, strategies.clone());
-        let rows: Vec<String> = (base..base + games).map(|s| expected_row(&cfg, s)).collect();
+        // Past u64::MAX the seeds wrap to 0, and the rows stay in game order.
+        let rows: Vec<String> =
+            (0..games).map(|i| expected_row(&cfg, base.wrapping_add(i))).collect();
         for threads in [1, 3] {
             let out = run(&[
                 "--game", "blackjack", "--seats", &seats.to_string(), "--decks",

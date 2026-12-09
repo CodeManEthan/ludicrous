@@ -134,7 +134,10 @@ the blackjack equivalent (one row per session);
 session-net distribution, and the best/worst sessions with their seeds.
 The server runs both games' batches on the native runner (`bin/lud-batch`) when
 it starts; for Blackjack the runner writes rows of exactly this shape and the
-server summarises them with `summarize_blackjack_batch`.
+server summarises them with `summarize_blackjack_batch`. Its seeds are u64:
+the server starts a native Blackjack batch from the seed clamped to 0 ..
+2^64 - 1, as the browser engine plays it, and the runner wraps past 2^64 - 1
+to 0, keeping rows in game order.
 
 ## Event vocabulary
 

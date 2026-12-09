@@ -140,6 +140,19 @@ function parseSeed(text) {
   return h >>> 0;
 }
 
+// The integer the browser engine plays for a seed parseSeed returns, for a
+// Blackjack batch to send, so the batch's first session is that seed's
+// game. The worker hands the number to the core, whose u64 takes it the way
+// Rust's `as u64` does: below 0 (and NaN) is 0, 2^64 and up is 2^64 - 1.
+// Past 2^53 it goes as an exact decimal string; JSON would print a shorter
+// decimal that names a different integer.
+function engineSeed(seed) {
+  if (!(seed > 0)) return 0;
+  if (seed >= 2 ** 64) return "18446744073709551615";
+  const n = Math.trunc(seed);
+  return Number.isSafeInteger(n) ? n : BigInt(n).toString();
+}
+
 // The seed box is one-shot. Whatever it holds — typed, filled in from a run
 // URL, or set by a Replay button — runs once and the box empties, so the
 // next Simulate is a new game. The seed that ran stays visible in the Seed
@@ -643,19 +656,22 @@ function seatBiasCaption(players, decks) {
     `${fmt.format(players)} players).`;
 }
 
-// hands / 1e6 to one decimal the way Python's "{:,.1f}" prints it, so the
-// budget message matches the server's. The two differ only on an exact tie
-// (Python rounds half to even, toFixed rounds up), and hands / 1e6 is an
-// exact tie only at an odd multiple of 250,000 hands.
-function millionsText(hands) {
-  const x = hands / 1e6;
+// A hand count to one decimal in millions, or in billions from where the
+// millions would print as 1,000.0, the way server.py's hands_text prints it
+// with Python's "{:,.1f}", so the budget message matches the server's. The
+// two differ only on an exact tie (Python rounds half to even, toFixed
+// rounds up), and hands / unit is an exact tie only at an odd multiple of a
+// quarter unit.
+function handsText(hands) {
+  const [unit, name] = hands >= 999_950_000 ? [1e9, "billion"] : [1e6, "million"];
+  const x = hands / unit;
   let text = x.toFixed(1);
-  if (hands % 250_000 === 0 && (hands / 250_000) % 2 === 1) {
+  if (hands % (unit / 4) === 0 && (hands / (unit / 4)) % 2 === 1) {
     const lower = Math.floor(x * 10);
     text = ((lower % 2 === 0 ? lower : lower + 1) / 10).toFixed(1);
   }
   const [whole, tenth] = text.split(".");
-  return `${fmt.format(Number(whole))}.${tenth}`;
+  return `${fmt.format(Number(whole))}.${tenth} ${name}`;
 }
 
 // The server's refusal of an over-budget Blackjack batch, word for word
@@ -664,7 +680,7 @@ function blackjackBudgetProblem(seats, rounds, games) {
   const hands = seats * rounds * games;
   if (hands <= BJ_NATIVE_HAND_BUDGET) return null;
   const fits = Math.floor(BJ_NATIVE_HAND_BUDGET / (seats * rounds));
-  return `that batch is about ${millionsText(hands)} million hands ` +
+  return `that batch is about ${handsText(hands)} hands ` +
     `(${fmt.format(games)} games x ${fmt.format(seats)} seats x ${fmt.format(rounds)} rounds); ` +
     `the budget is ${fmt.format(BJ_NATIVE_HAND_BUDGET / 1e6)} million. Fewer games, seats or rounds: ` +
     `at ${fmt.format(seats)} seats and ${fmt.format(rounds)} rounds, up to ${fmt.format(fits)} games fit.`;
@@ -2727,8 +2743,10 @@ async function runBatch() {
   batchData = null;
   showResults();
   try {
-    const payload = { game: gameType, players, decks, games, seed: takeSeed() ?? "" };
+    const seed = takeSeed();
+    const payload = { game: gameType, players, decks, games, seed: seed ?? "" };
     if (gameType === "blackjack") {
+      if (seed !== null) payload.seed = engineSeed(seed);
       payload.rounds = rounds;
       payload.strategies = selectedStrategies();
     } else {

@@ -9,7 +9,8 @@
   before sending anything to an engine.
 - A Blackjack batch over the native runner's hand budget is refused before it
   is sent, with the server's own message, and the Blackjack preset fits the
-  budget.
+  budget. A Blackjack batch sends, for a typed seed, the integer the browser
+  engine plays for it.
 - The "Large batch" note shows from a fifth of the running engine's budget and
   names it: native when the batch is sent, Python once the stream says the
   Python engine took it. Old batch links run as fresh batches, sending no
@@ -101,6 +102,43 @@ class FirstVisitTest(unittest.TestCase):
                     refused += 1
                 self.assertEqual(case["msg"], expected)
         self.assertGreaterEqual(refused, 6)
+
+    def test_budget_message_counts_billions_in_billions(self):
+        msgs = {(c["seats"], c["rounds"], c["games"]): c["msg"] for c in self.out["budgetMessages"]}
+        self.assertIn("about 100.0 billion hands", msgs[1000, 10000, 10000])
+        self.assertIn("about 999.9 million hands", msgs[1000, 9999, 100])
+        self.assertIn("about 1.0 billion hands", msgs[5, 10000, 19999])
+        self.assertIn("about 1.2 billion hands", msgs[1000, 1250, 1000])
+        self.assertNotIn("million hands", msgs[1000, 1000, 1000])
+
+    def test_blackjack_batch_sends_the_seed_the_browser_engine_plays(self):
+        # The core takes parseSeed's number the way Rust's `as u64` does:
+        # negative and NaN are 0, 2^64 and up is 2^64 - 1. Past 2^53 the
+        # exact integer goes as a string. War's batch sends what it parsed,
+        # in JSON's shortest decimal, which past 2^53 can name another
+        # integer (12345678901234567891 parses to ...168 and is sent as
+        # ...000).
+        top = str(2**64 - 1)
+        want = {
+            "-5": (0, -5),
+            "18446744073709551616": (top, 18446744073709552000),
+            "18446744073709551615": (top, 18446744073709552000),
+            "12345678901234567891": ("12345678901234567168", 12345678901234567000),
+            "9007199254740993": ("9007199254740992", 9007199254740992),
+            "42": (42, 42),
+            "-0x10": (0, None),
+            "0x10": (16, 16),
+            "9" * 400: (top, None),
+            "": ("", ""),
+        }
+        sent = self.out["seedsSent"]
+        self.assertEqual(set(sent), set(want) | {"lucky"})
+        for text, (blackjack, war) in want.items():
+            with self.subTest(seed=text[:24]):
+                self.assertEqual(sent[text], {"blackjack": blackjack, "war": war})
+        # A text seed is a 32-bit hash, sent as is by both.
+        self.assertEqual(sent["lucky"]["blackjack"], sent["lucky"]["war"])
+        self.assertLess(sent["lucky"]["blackjack"], 2**32)
 
     def test_over_budget_blackjack_batch_is_refused_before_sending(self):
         runs = self.out["runs"]

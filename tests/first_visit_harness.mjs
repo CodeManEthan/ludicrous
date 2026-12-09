@@ -110,7 +110,8 @@ out.pyBudget = t.pyBudget;
 const cases = [[200, 100, 1000], [200, 100, 500], [200, 100, 501], [10, 100, 10000], [41, 250, 1000],
   [67, 150, 1000], [1, 10000, 1001], [200, 10000, 10000], [7, 333, 4291], [1000, 10000, 50],
   [1000, 10000, 51], [1000, 10000, 10000], [999, 9999, 51], [1000, 2009, 250], [1000, 2011, 250],
-  [1000, 1000, 1000], [123, 4567, 891]];
+  [1000, 1000, 1000], [123, 4567, 891], [1000, 1250, 1000], [1000, 9999, 100], [5, 10000, 19999],
+  [1, 9999, 100005], [1000, 10000, 175]];
 out.budgetMessages = cases.map(([s, r, g]) => ({ seats: s, rounds: r, games: g, msg: t.blackjackBudgetProblem(s, r, g) }));
 const sd = t.presets.showdown;
 out.showdown = { ...sd, strategies: [...sd.strategies], msg: t.blackjackBudgetProblem(sd.players, sd.rounds, sd.games) };
@@ -210,6 +211,22 @@ out.batchNotes = {
   war: await batchRun("war", { "#players": 4, "#decks": 1, "#games": 2000 },
     [progress, { result: { ...result("v2"), game: "war" } }], true),
 };
+
+// The seed a batch sends for a typed seed: for Blackjack, the integer the
+// browser engine plays for it (as an exact decimal string past 2^53); War's
+// is sent as parsed.
+const seedSent = async (game, text) => {
+  const fields = game === "blackjack" ? small : { "#players": 4, "#decks": 1, "#games": 10 };
+  const run = await batchRun(game, { ...fields, "#seed": text },
+    [{ result: { ...result("v2"), game } }], false);
+  return run.bodies[0].seed;
+};
+out.seedTexts = ["-5", "18446744073709551616", "18446744073709551615", "12345678901234567891",
+  "9007199254740993", "42", "-0x10", "0x10", "9".repeat(400), "lucky", ""];
+out.seedsSent = {};
+for (const text of out.seedTexts) {
+  out.seedsSent[text] = { blackjack: await seedSent("blackjack", text), war: await seedSent("war", text) };
+}
 
 // Batch links: an old one (no engine), one the Python fallback wrote
 // (engine=v1), and one the native runner wrote. Each is sent as a fresh

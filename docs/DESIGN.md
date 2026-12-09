@@ -799,7 +799,16 @@ so a slower machine than the laptop may cross 100 ms.
   holds every pin to the Python engine.
 - The server runs the engine's own checks (shoe, strategy names) before the
   budget, as the page does, so a short shoe is named before a budget.
-- The budget message groups the thousands in its hand count ("about
-  100,000.0 million hands").
+- The budget message counts hands in millions to one decimal, and in
+  billions from where the millions would read 1,000.0 ("about 510.0 million
+  hands", "about 100.0 billion hands"), as War's message counts rounds.
+- A native Blackjack batch starts on the seed the browser engine plays for
+  the one typed. The core's seed is a u64 and the worker hands it the page's
+  number, which it takes the way Rust's `as u64` does: a negative seed plays
+  as 0, one at or past 2^64 as 2^64 - 1. The page sends that integer (as an
+  exact decimal string past 2^53) and the server clamps the same way, so a
+  batch link or API call gets it too; seeds past 2^64 - 1 wrap to 0. The
+  Python fallback still takes any integer. War's batch is unchanged: the
+  native runner refuses a seed outside u64.
 - The batch binary checks the table before the strategy names, in Python's
   order and words.
