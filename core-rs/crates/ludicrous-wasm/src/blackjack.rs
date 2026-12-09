@@ -21,7 +21,7 @@
 
 use ludicrous_core::blackjack::{BlackjackGame, Config, Summary, STRATEGY_NAMES};
 use ludicrous_core::cards::{rank, suit_name};
-use ludicrous_core::events::{push_half_units, Event, EventSink, JsonSink, NullSink};
+use ludicrous_core::events::{push_half_units, Event, EventSink, NullSink};
 use ludicrous_core::Xoshiro256ss;
 use wasm_bindgen::prelude::*;
 
@@ -60,7 +60,8 @@ fn js_err(e: String) -> JsError {
 
 // ------------------------------------------------------------ summary json
 
-/// `BlackjackGame.summary()` from `engine/blackjack.py`, plus `"engine"`.
+/// `BlackjackGame.summary()` from `engine/blackjack.py`, plus `"engine"`, minus
+/// `per_strategy[*].ev` (the page computes it: net / hands).
 pub fn summary_json(s: &Summary) -> String {
     let mut out = String::with_capacity(256 + s.seats.len() * 160);
     out.push_str(&format!(
@@ -106,7 +107,9 @@ pub fn summary_json(s: &Summary) -> String {
         }
         out.push_str(&format!("\"{}\": {{\"hands\": {}, \"net\": ", t.name, t.hands));
         push_half_units(&mut out, t.net_half);
-        out.push_str(&format!(", \"seats\": {}, \"ev\": {:?}}}", t.seats, t.ev()));
+        // No "ev": printing a float would link the float formatter into the
+        // bundle for one number per strategy. The page divides net by hands.
+        out.push_str(&format!(", \"seats\": {}}}", t.seats));
     }
     out.push_str("}}");
     out
@@ -136,27 +139,6 @@ pub fn blackjack_simulate(
     let mut g = Quiet::new(cfg, Xoshiro256ss::from_seed(seed), seed);
     g.run();
     Ok(summary_json(&g.summary()))
-}
-
-/// Play one session with the v1-shaped event log on, as NDJSON.
-#[wasm_bindgen(js_name = blackjackSimulateWithEvents)]
-pub fn blackjack_simulate_with_events(
-    seats: u32,
-    decks: u32,
-    rounds: u32,
-    strategies: &str,
-    seed: f64,
-) -> Result<String, JsError> {
-    let cfg = parse_config(seats, decks, rounds, strategies).map_err(js_err)?;
-    let seed = seed as u64;
-    let mut g = BlackjackGame::with_sink(
-        cfg,
-        Xoshiro256ss::from_seed(seed),
-        seed,
-        JsonSink::for_blackjack(seats),
-    );
-    g.run();
-    Ok(g.sink.out)
 }
 
 // ---------------------------------------------------------- round capture

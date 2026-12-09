@@ -674,7 +674,8 @@ async function simulateV2(typedSeed) {
     `[ludicrous] v2 prepare: ${fmt.format(result.rounds)} rounds in ` +
     `${result.prepareMs.toFixed(1)} ms · ${fmt.format(result.checkpoints)} checkpoints ` +
     `every ${fmt.format(result.checkpointInterval)} rounds ` +
-    `(${(result.checkpointBytes / 1048576).toFixed(2)} MB)`);
+    `(${(result.checkpointBytes / 1048576).toFixed(2)} MB) · wasm memory ` +
+    `${((result.wasmMemoryBytes || 0) / 1048576).toFixed(1)} MB`);
   state = buildV2State(result, makeNames(players, nameMode, seed));
   state.prepareMs = result.prepareMs;
   activate();
@@ -745,6 +746,10 @@ function buildV2BlackjackState(result) {
     const row = new Array(xs.length);
     for (let k = 0; k < xs.length; k++) row[k] = result.chartSeries[k * seats + s] / 2;
     series[s + 1] = row;
+  }
+  // The engine leaves EV out of the summary (net / hands, as Python has it).
+  for (const entry of Object.values(summary.per_strategy)) {
+    entry.ev = entry.hands ? entry.net / entry.hands : 0;
   }
   const names = {};
   const strategies = {};

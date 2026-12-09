@@ -341,8 +341,9 @@ the same RNG gives a different deck.
 
 ## v2 uses a separate seed namespace
 
-The Rust core in `core-rs/` is v2. It does **not** reproduce v1 seeds. Seed 42
-in v2 is a different game from seed 42 in v1, on purpose: v2 seeds a
+The Rust core in `core-rs/` is v2, for War and for Blackjack. It does **not**
+reproduce v1 seeds. Seed 42 in v2 is a different game from seed 42 in v1, on
+purpose: v2 seeds a
 SplitMix64 stream to fill a `xoshiro256**` state, draws bounded integers with
 Lemire's method, and shuffles forward rather than backward. The reference
 implementation, written independently of the Rust so that agreement means
@@ -352,7 +353,21 @@ Parity between the two engines is still tested, through a test-only
 `cpython-rng` feature in `ludicrous-core` that reimplements MT19937. That
 feature never ships — it exists so `cargo test` can play the same v1 game as
 Python and compare rules and event JSON. See
-`core-rs/crates/ludicrous-core/tests/oracle_parity.rs` and `event_json.rs`.
+`core-rs/crates/ludicrous-core/tests/oracle_parity.rs` (War),
+`blackjack_parity.rs` (Blackjack) and `event_json.rs`.
+
+Blackjack is also checked in the v2 namespace itself: its oracle plays each
+session a second time with the Python engine's `rng` replaced by the reference
+xoshiro256\*\* above (Blackjack's only random draw is `shuffle(shoe)`, so the
+swap changes nothing else), and the shipping Rust engine must match those
+sessions event for event. So a v2 Blackjack seed is the same session in Rust and
+in Python run on the v2 source; only the shipping Python engine, on MT19937,
+plays v1 seeds.
+
+The Rust Blackjack engine writes the same event vocabulary as v1, byte for
+byte, through the same JSON sink. The browser never asks for that log: its
+worker rebuilds each round from checkpoints and hands the page that round in
+the shape `buildIndexBlackjack` in `web/app.js` builds from a v1 log.
 
 ## How the contract stays frozen
 
@@ -362,7 +377,10 @@ Python and compare rules and event JSON. See
   each one in process and compares the bytes.
 - `core-rs/crates/ludicrous-core/tests/event_json.rs` holds the same guarantee
   from the Rust side, against NDJSON fixtures from
-  `core-rs/oracle/gen_event_fixture.py`.
+  `core-rs/oracle/gen_event_fixture.py`, for both games.
+  `blackjack_parity.rs` extends it to every Blackjack session in
+  `oracle_blackjack.jsonl` (1 to 1,000 seats), through the CRC-32 and length of
+  each session's whole NDJSON log.
 - Regenerate the Python fixtures only on a deliberate contract change:
 
   ```

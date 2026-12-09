@@ -5,9 +5,9 @@ simulates games and emits an **event log** — a complete recording that any
 frontend (the web UI, the CLI, tests) can replay at any speed without
 re-running the simulation.
 
-It is the reference implementation. War also runs on a Rust core, in the browser as
-WebAssembly and on the server as a native batch runner, which tests hold to these
-rules game for game; see [the README's architecture section](../README.md#architecture).
+It is the reference implementation. Both games also run on a Rust core, in the
+browser as WebAssembly and on the server as a native batch runner, which tests hold
+to these rules game for game; see [the README's architecture section](../README.md#architecture).
 
 ## Layout
 
@@ -96,7 +96,9 @@ distribution statistics (capped values would bias them low); they remain in
 the outlier lists with `completed=False`.
 
 `run_blackjack_batch(seats, decks, rounds, games, strategies, base_seed)` is
-the blackjack equivalent (one row per session);
+the blackjack equivalent (one row per session). The server runs both kinds of
+batch on the native Rust runner (`bin/lud-batch`) when it is there, which writes
+the same rows and aggregate with v2 seeds; these functions are the fallback;
 `summarize_blackjack_batch(rows)` aggregates per-strategy hands/net/EV, the
 session-net distribution, and the best/worst sessions with their seeds.
 

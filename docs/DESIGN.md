@@ -634,3 +634,68 @@ RUSTUP_TOOLCHAIN=1.98.0 core-rs/build-native.sh
 
 The default playback speed is "game in ~30 s", down from a minute. The demo
 game (Simulate a game, 1,000 players, 256 decks) plays at it.
+
+## 2026-12-09: Blackjack on the Rust core
+
+Blackjack moved to the Rust core the way War did: the rules in
+`core-rs/crates/ludicrous-core/src/blackjack.rs`, the browser playback API in
+`core-rs/crates/ludicrous-wasm/src/blackjack.rs`, and a `--game blackjack` mode
+in `lud-batch`. The Rust path seats 1,000 and takes 1,000 decks. The Python
+engine stays the reference and keeps its 200 seats and 200 decks for single
+games the server plays.
+
+### Parity
+
+- **v1 (MT19937).** `oracle/gen_oracle_blackjack.py` plays a grid of 461
+  sessions (1 to 1,000 seats, 1 to 1,000 decks, every strategy alone and in
+  mixes, the smallest legal shoes, two-word MT seeds, and the sessions behind
+  the golden recordings) and records every seat's tallies, the per-strategy
+  totals, reshuffles, the cards left in the shoe, and the CRC-32 and length of
+  the whole NDJSON event log. `tests/blackjack_parity.rs` replays them with
+  the test-only MT19937 port.
+- **v2 (xoshiro256\*\*).** The same grid again, with the Python engine's `rng`
+  swapped for `oracle/v2_rng_reference.py`. Blackjack's only random draw is
+  `shuffle(shoe)`, so this is still the Python engine's rules, on the shipping
+  random source. The Rust engine must match these sessions event for event,
+  so a v2 seed is the same session in both languages.
+- The parity test also counts what the sessions exercised and fails if any
+  of these never happens: splits, split aces, seats split to the four-hand
+  cap, doubles, doubles after a split, player and dealer blackjacks,
+  blackjack-against-blackjack pushes, dealer busts, the dealer standing on a
+  soft 17, rounds with no dealer reveal, reshuffles between rounds and
+  mid-round.
+- `tests/test_blackjack_wasm.py` plays sessions on the committed wasm the way
+  the worker does and compares every round with what `buildIndexBlackjack`
+  builds from the Python engine's log of the same v2 session.
+  `tests/test_server.py` compares native batch rows with the Python engine's
+  rows on v2 seeds.
+
+### Decisions
+
+1. **Same seed namespace as War.** Browser games and native batches use v2
+   seeds. A Blackjack link without `engine=v2` still replays on the server,
+   on Python, so every link written before this replays the same session.
+2. **Checkpoints are clones.** A Blackjack game between rounds is its RNG, its
+   shoe and the seat tallies, so the worker keeps clones of the quiet game
+   instead of a byte format. They never cross into JavaScript. The set stays
+   under 4 MB (36 clones for 1,000 seats on 1,000 decks).
+3. **The page gets each round already indexed.** `roundView` returns the round
+   in the shape `buildIndexBlackjack` builds from a v1 log, so the v1 renderer
+   paints both.
+4. **The chart's x values come from the page** (`chartSampleRounds`), since a
+   session's length is known up front.
+5. **Native budget: 500 million hands** per batch (about 22 s on four cores,
+   measured). The Python fallback keeps 10 million.
+6. **No event-log export from the wasm.** It cost 16 KB of bundle and only a
+   test used it; the test uses the Python engine's own log instead.
+
+### Measurements (4-core cloud machine, headless Chromium)
+
+| Run | Prepare | Seek | Memory |
+|---|---|---|---|
+| Blackjack, 1,000 seats, 1,000 decks, 10,000 rounds, browser | 1.55 to 1.68 s | 1.5 ms next round, up to 53 ms anywhere | 16.4 MB wasm, 22 MB JS heap |
+| War demo, 1,000 players, 256 decks (14.5M rounds), browser | 1.42 s | | 9 to 16 MB JS heap |
+| Blackjack, same session, `lud-batch`, one thread | 1.2 s | | 13 MB peak RSS |
+| War demo game, `lud-batch`, one thread | 0.70 s | | 13 MB peak RSS |
+
+The wasm bundle grew from 137 KB to 208 KB (48 KB to 69 KB gzipped).
