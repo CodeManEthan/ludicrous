@@ -143,7 +143,7 @@ and `GameOver` are shared with war; the rest are blackjack's own.
 |---|---|---|
 | `GameStarted` | `num_players`, `num_decks`, `player_names`, `seed` | `num_players` is the seat count |
 | `StrategiesAssigned` | `strategies` | seat → strategy name |
-| `ShoeShuffled` | `cards` | a fresh shoe; `cards` is its size |
+| `ShoeShuffled` | `cards` | a shuffled shoe; `cards` is its size |
 | `RoundStarted` | `players` | every seat id, always |
 | `CardDealt` | `seat`, `card`, `face_up`, `hand` | one card to a seat's hand |
 | `SeatAction` | `seat`, `action`, `total`, `hand` | a decision after it resolves |
@@ -231,10 +231,12 @@ Pre-game, in this order: `GameStarted`, `StrategiesAssigned`, `ShoeShuffled`
 
 Each round, in this order:
 
-1. `ShoeShuffled`, when the shoe fell below the reshuffle threshold. It carries
-   the new round's number and precedes `RoundStarted`. A shoe that empties
-   mid-round triggers another `ShoeShuffled` wherever the draw happened; that
-   is rare but legal, so treat `ShoeShuffled` as possible at any point.
+1. `ShoeShuffled`, when the shoe fell below the reshuffle threshold or the
+   round before refilled it: a whole new shoe. It carries the new round's
+   number and precedes `RoundStarted`. A `ShoeShuffled` after `RoundStarted`
+   is the round's one refill: the shoe ran dry at that draw and was refilled
+   from the cards not on the table, and `cards` counts them. Treat it as
+   possible at any point of the round's dealing.
 2. `RoundStarted` with every seat id.
 3. The opening deal, in exactly this order: one `CardDealt` per seat ascending
    (hand 0), the dealer's upcard (`seat: 0`, `face_up: true`), a second
@@ -246,8 +248,12 @@ Each round, in this order:
    hand: an owed second card for a split hand (`CardDealt`), then a sequence of
    `HandSplit` + `CardDealt`, `CardDealt` + `SeatAction("hit")`,
    `CardDealt` + `SeatAction("double")`, or a bare `SeatAction("stand")`.
+   When no card is left (the round has used up every card), a hand still to
+   play stands with a bare `SeatAction("stand")`, and a split hand still owed
+   its second card gets no `CardDealt` and stands on one card.
 5. `DealerRevealed`, when it fires at all.
-6. The dealer's draws, as `CardDealt` with `seat: 0`.
+6. The dealer's draws, as `CardDealt` with `seat: 0`. When no card is left the
+   dealer stops drawing and stands on its total, even under 17.
 7. One `HandResult` per hand, ordered by seat ascending then hand ascending.
 8. `RoundSettled`.
 9. `GameOver`, on the final round only.
@@ -321,7 +327,10 @@ War consumes the stream in exactly these places:
    cards on a drawn round.
 
 Blackjack consumes it in exactly one place: `rng.shuffle(self.shoe)` on every
-reshuffle, including the opening one in `start()`.
+whole rebuild of the shoe, including the opening one in `start()`, and on a
+mid-round refill, whose list is `build_shoe`'s with one copy of each card on
+the table taken out (for each table card in deal order, the first copy still
+in the list).
 
 Two more notes on seeds:
 
