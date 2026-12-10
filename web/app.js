@@ -1528,13 +1528,59 @@ function showFinale() {
         `, biggest pot ${fmt.format(stats.biggest_pot)} cards.`
       : `No winner — the game was stopped at the ${fmt.format(summary.rounds)}-round safety cap.`;
   } else {
-    const winner = summary.winner ? summary.seats[summary.winner] : null;
-    el.innerHTML = (winner
-      ? `🏆 <span class="win-name">${winner.name}</span> finishes ${signed(winner.bankroll)}u — table `
-      : `Table finishes `) +
-      `${signed(stats.net)}u over ${fmt.format(summary.rounds)} rounds.`;
+    el.innerHTML = blackjackFinale(summary, stats.net);
   }
   el.hidden = false;
+}
+
+// The end of a Blackjack game: the one seat holding the highest bankroll, or,
+// when the game completed with no winner, the seats sharing it (a tie). Both
+// engines' summaries say a tie this way; the tied seats are read from the
+// seats themselves.
+function blackjackTop(summary) {
+  if (summary.winner) {
+    const seat = summary.seats[summary.winner];
+    return { tie: false, seats: [seat], bankroll: seat.bankroll };
+  }
+  if (!summary.completed) return null;
+  const seats = Object.values(summary.seats);
+  const top = Math.max(...seats.map((s) => s.bankroll));
+  return { tie: true, seats: seats.filter((s) => s.bankroll === top), bankroll: top };
+}
+
+// "Seat 2", "Seat 2 and Seat 5", "Seat 2, Seat 3 and Seat 5".
+function joinNames(names) {
+  return names.length < 2
+    ? names.join("")
+    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+const TIE_NAMED_UP_TO = 4;  // past this many tied seats the finale counts them
+
+function blackjackFinale(summary, net) {
+  const top = blackjackTop(summary);
+  const table = `${signed(net)}u over ${fmt.format(summary.rounds)} rounds.`;
+  if (!top) return `Table finishes ${table}`;
+  const bankroll = signed(top.bankroll);
+  if (!top.tie) {
+    return `🏆 <span class="win-name">${top.seats[0].name}</span> finishes ${bankroll}u — table ${table}`;
+  }
+  const who = top.seats.length > TIE_NAMED_UP_TO
+    ? `${fmt.format(top.seats.length)} seats`
+    : joinNames(top.seats.map((s) => `<span class="win-name">${s.name}</span>`));
+  return `Tie: ${who} finish ${bankroll}u — table ${table}`;
+}
+
+// The "Best seat" tile: its value, and the tooltip naming every tied seat.
+function bestSeatTile(summary) {
+  const top = blackjackTop(summary);
+  if (!top) return ["—", undefined];
+  if (!top.tie) {
+    const value = `${top.seats[0].name} · ${signed(top.bankroll)}u`;
+    return [value, value];
+  }
+  return [`Tie · ${signed(top.bankroll)}u`,
+          `Tied: ${joinNames(top.seats.map((s) => s.name))}`];
 }
 
 function fmtDuration(seconds) {
@@ -1890,10 +1936,9 @@ function renderStats() {
     `title="${value === MASK ? MASK_TIP : exact ?? value}">${value}</div></div>`;
   let tiles;
   if (state.game === "blackjack") {
-    const winner = summary.winner ? summary.seats[summary.winner] : null;
+    const [best, bestTip] = bestSeatTile(summary);
     tiles = [
-      ["Best seat",
-       hide ? MASK : winner ? `${winner.name} · ${signed(winner.bankroll)}u` : "—"],
+      ["Best seat", hide ? MASK : best, bestTip],
       ["Rounds", fmtNum(summary.rounds), fmt.format(summary.rounds)],
       ["Hands", fmtNum(stats.hands), fmt.format(stats.hands)],
       ["Table net", hide ? MASK : `${stats.net >= 0 ? "+" : ""}${fmt.format(stats.net)}u`],

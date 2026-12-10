@@ -479,7 +479,7 @@ class BlackjackGame:
                                                   for s in self.seats.values()}))
         if self.round >= self.num_rounds:
             self.is_over = True
-            self.winner = max(self.seats.values(), key=lambda s: (s.bankroll, -s.id)).id
+            self.winner = self._top_seat()
             if self.record_events:
                 self._emit(ev.GameOver(round=self.round, winner=self.winner,
                                        total_rounds=self.round))
@@ -509,6 +509,14 @@ class BlackjackGame:
             entry["net"] = round(entry["net"], 1)
             entry["ev"] = entry["net"] / entry["hands"] if entry["hands"] else 0.0
         return totals
+
+    def _top_seat(self) -> int | None:
+        """The one seat holding the highest bankroll, or None when two or more
+        share it (a tie). Bankrolls are sums of halves, so the float compare is
+        exact."""
+        top = max(s.bankroll for s in self.seats.values())
+        leaders = [s.id for s in self.seats.values() if s.bankroll == top]
+        return leaders[0] if len(leaders) == 1 else None
 
     def standings(self) -> list[int]:
         return [s.id for s in sorted(self.seats.values(),

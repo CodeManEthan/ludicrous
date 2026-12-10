@@ -13,23 +13,81 @@
 - A short game's speed labels say how long it really plays.
 - The rounds estimate is built from measured cells only, and every players
   row is defined at every deck count.
+- A Blackjack game's end names its one top seat, or, when seats share the
+  highest bankroll, calls it a tie and names every tied seat, from a server
+  (Python) summary and a browser (wasm) summary alike.
 """
 import json
 import math
+import os
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
+from engine.blackjack import BlackjackGame
+
 HARNESS = Path(__file__).with_name("web_helpers_harness.mjs")
+PINS = (Path(__file__).resolve().parent.parent / "core-rs" / "crates" / "ludicrous-wasm"
+        / "tests" / "data" / "blackjack_v2_pins.txt")
+
+
+def python_summary(seats, decks, rounds, strategies, seed):
+    game = BlackjackGame(seats, decks, rounds, strategies=strategies, seed=seed,
+                         record_events=False)
+    return json.loads(json.dumps(game.run()))
+
+
+def pinned_summary(seed):
+    """A pinned v2 game's summary, as the wasm engine writes it."""
+    for line in PINS.read_text().splitlines():
+        if line.startswith("summary {") and f'"seed": {seed},' in line:
+            return json.loads(line[len("summary "):])
+    raise LookupError(seed)
+
+
+def synthetic(bankrolls, winner=None, completed=True):
+    seats = {str(i): {"name": f"Seat {i}", "bankroll": b}
+             for i, b in enumerate(bankrolls, start=1)}
+    return {"completed": completed, "winner": winner, "rounds": 10, "seats": seats}
+
+
+def signed(units):
+    """The page's signed units: one decimal at most, none when whole."""
+    return f"{units:+,.1f}".removesuffix(".0")
+
+
+def blackjack_ends():
+    """name -> {summary, net}: the games whose end the page words."""
+    ends = {
+        # The server's Python engine: seats 2, 3 and 4 tie at +1.5.
+        "v1Tie": python_summary(4, 2, 20, ["basic", "hit-below-17"], 34),
+        "v1Winner": python_summary(4, 2, 20, ["basic", "hit-below-17"], 1),
+        # The browser's engine: the pinned v2 game where seats 2, 3 and 4 tie at +3.0.
+        "v2Tie": pinned_summary(92),
+        "twoTie": synthetic([4.0, -1.0, 2.5, -3.0, 4.0]),
+        "fourTie": synthetic([2.0, 2.0, 2.0, 2.0, -1.0]),
+        "sevenTie": synthetic([-0.5] * 7 + [-2.0]),
+        "unfinished": synthetic([1.0, 1.0], completed=False),
+    }
+    return {name: {"summary": summary,
+                   "net": sum(seat["bankroll"] for seat in summary["seats"].values())}
+            for name, summary in ends.items()}
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
 class WebHelpersTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        proc = subprocess.run(["node", str(HARNESS)], capture_output=True, text=True,
-                              check=True, timeout=60)
+        cls.ends = blackjack_ends()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "ends.json")
+            with open(path, "w") as fh:
+                json.dump(cls.ends, fh)
+            proc = subprocess.run(["node", str(HARNESS)], capture_output=True, text=True,
+                                  check=True, timeout=60,
+                                  env={**os.environ, "LUDICROUS_BJ_SUMMARIES": path})
         cls.out = json.loads(proc.stdout)
 
     # ------------------------------------------------------------ run URLs
@@ -254,6 +312,60 @@ class WebHelpersTest(unittest.TestCase):
 
     def test_too_few_cards_has_no_estimate(self):
         self.assertIsNone(self.out["queries"]["1000:19"]["estimate"])
+
+    # ------------------------------------------------- the end of Blackjack
+
+    def end(self, name):
+        return self.out["blackjackEnds"][name]
+
+    def test_one_top_seat_is_named_the_winner(self):
+        summary = self.ends["v1Winner"]["summary"]
+        self.assertIsNotNone(summary["winner"])
+        name = summary["winner_name"]
+        bankroll = summary["seats"][str(summary["winner"])]["bankroll"]
+        end = self.end("v1Winner")
+        self.assertTrue(end["finale"].startswith(
+            f'🏆 <span class="win-name">{name}</span> finishes {signed(bankroll)}u — table '),
+            end["finale"])
+        self.assertEqual(end["tile"], f"{name} · {signed(bankroll)}u")
+
+    def test_a_tie_from_either_engine_names_every_tied_seat(self):
+        for name, bankroll in (("v1Tie", "+1.5"), ("v2Tie", "+3")):
+            with self.subTest(engine=name):
+                summary = self.ends[name]["summary"]
+                self.assertTrue(summary["completed"])
+                self.assertIsNone(summary["winner"])
+                end = self.end(name)
+                seats = ('<span class="win-name">Seat 2</span>, '
+                         '<span class="win-name">Seat 3</span> and '
+                         '<span class="win-name">Seat 4</span>')
+                self.assertTrue(end["finale"].startswith(
+                    f"Tie: {seats} finish {bankroll}u — table "), end["finale"])
+                self.assertTrue(end["finale"].endswith(" over 20 rounds."), end["finale"])
+                self.assertEqual(end["tile"], f"Tie · {bankroll}u")
+                self.assertEqual(end["tip"], "Tied: Seat 2, Seat 3 and Seat 4")
+
+    def test_tie_wording_by_how_many_seats_tie(self):
+        self.assertEqual(
+            self.end("twoTie")["finale"],
+            'Tie: <span class="win-name">Seat 1</span> and <span class="win-name">Seat 5</span> '
+            "finish +4u — table +6.5u over 10 rounds.")
+        self.assertEqual(self.end("twoTie")["tip"], "Tied: Seat 1 and Seat 5")
+        self.assertIn("Tie: " + ", ".join(f'<span class="win-name">Seat {i}</span>'
+                                           for i in (1, 2, 3)) +
+                      ' and <span class="win-name">Seat 4</span> finish +2u',
+                      self.end("fourTie")["finale"])
+        # Past four tied seats the finale counts them; the tooltip still names each.
+        self.assertEqual(self.end("sevenTie")["finale"],
+                         "Tie: 7 seats finish -0.5u — table -5.5u over 10 rounds.")
+        self.assertEqual(self.end("sevenTie")["tile"], "Tie · -0.5u")
+        self.assertEqual(self.end("sevenTie")["tip"],
+                         "Tied: Seat 1, Seat 2, Seat 3, Seat 4, Seat 5, Seat 6 and Seat 7")
+
+    def test_an_unfinished_game_names_no_one(self):
+        end = self.end("unfinished")
+        self.assertEqual(end["finale"], "Table finishes +2u over 10 rounds.")
+        self.assertEqual(end["tile"], "—")
 
 
 if __name__ == "__main__":

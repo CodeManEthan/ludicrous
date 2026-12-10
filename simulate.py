@@ -114,6 +114,16 @@ def main():
         print(f"Recording written to {args.json} ({len(game.events):,} events)")
 
 
+def blackjack_winner_line(summary):
+    """`Winner: Seat 3`, or `Winner: tie (Seat 2, Seat 5)` when the game
+    completed with seats sharing the highest bankroll."""
+    if summary["winner"] is not None or not summary["completed"]:
+        return f"Winner: {summary['winner_name']}"
+    top = max(seat["bankroll"] for seat in summary["seats"].values())
+    tied = [seat["name"] for seat in summary["seats"].values() if seat["bankroll"] == top]
+    return f"Winner: tie ({', '.join(tied)})"
+
+
 def run_blackjack_cli(args, seed):
     strategies = [s.strip() for s in args.strategies.split(",") if s.strip()]
     game = BlackjackGame(args.players, args.decks, args.rounds,
@@ -132,7 +142,7 @@ def run_blackjack_cli(args, seed):
     for name, entry in sorted(summary["per_strategy"].items(), key=lambda kv: -kv[1]["ev"]):
         print(f"  {name:<14} {entry['net']:>+8.1f} units over {entry['hands']:,} hands "
               f"(EV {entry['ev']:+.2%})")
-    print(f"Winner: {summary['winner_name']}  ({elapsed:.2f}s)")
+    print(f"{blackjack_winner_line(summary)}  ({elapsed:.2f}s)")
     if args.json:
         with open(args.json, "w") as f:
             json.dump({"summary": summary,

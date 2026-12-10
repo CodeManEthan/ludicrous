@@ -370,7 +370,10 @@ pub struct Summary {
     pub seed: u64,
     pub completed: bool,
     pub rounds: u32,
+    /// The one seat holding the highest bankroll at the end; None while the
+    /// game runs and when two or more seats share it (a tie).
     pub winner: Option<u32>,
+    /// An order, not a win: highest bankroll first, equal ones by seat id.
     pub standings: Vec<u32>,
     /// Seat i + 1's strategy name.
     pub strategies: Vec<&'static str>,
@@ -841,14 +844,21 @@ impl<R: GameRng, S: EventSink> BlackjackGame<R, S> {
 
         if self.round >= self.cfg.num_rounds {
             self.is_over = true;
-            // max by (bankroll, -id): the highest bankroll, ties to the lower id.
+            // The one seat holding the highest bankroll; two or more sharing
+            // it are a tie, and a tie has no winner.
             let mut best = 0usize;
+            let mut shared = false;
             for i in 1..n {
-                if self.stats[i].bankroll_half > self.stats[best].bankroll_half {
+                let b = self.stats[i].bankroll_half;
+                let top = self.stats[best].bankroll_half;
+                if b > top {
                     best = i;
+                    shared = false;
+                } else if b == top {
+                    shared = true;
                 }
             }
-            self.winner = Some(best as u32 + 1);
+            self.winner = if shared { None } else { Some(best as u32 + 1) };
             if S::ENABLED {
                 self.sink.emit(Event::GameOver {
                     round: rnd,
