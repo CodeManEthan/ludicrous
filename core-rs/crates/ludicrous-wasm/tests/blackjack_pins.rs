@@ -3,7 +3,7 @@
 //! A v2 link promises that the same game replays later, so a change that
 //! alters any v2 game must fail a test. This file holds each pinned game's
 //! summary (every seat's bankroll and tallies, per strategy totals,
-//! standings and winner) and the round views of its first, a middle and its
+//! standings and winner, null for the tied game) and the round views of its first, a middle and its
 //! last round, exactly as the browser's prepared game returns them. A
 //! 1,000-seat game's summary and views are pinned by length and a 64-bit
 //! FNV-1a digest instead of in full: written out they would be over half a
@@ -35,6 +35,8 @@ const GAMES: &[(u32, u32, u32, &str, u64)] = &[
     (200, 16, 12, "basic,hit-below-17", 2),
     // 1,000 seats on 77 decks, the smallest legal shoe.
     (1000, 77, 6, "hit-below-17,basic,basic", 5),
+    // A tie: seats 2, 3 and 4 share the top bankroll, so no seat wins.
+    (4, 2, 20, "basic,hit-below-17", 92),
 ];
 
 /// Tables wider than this are pinned by digest.
@@ -101,4 +103,30 @@ fn pinned_v2_games_do_not_drift() {
         );
     }
     assert_eq!(got.lines().count(), want.lines().count(), "{PINS}: line count");
+}
+
+#[test]
+fn a_pinned_game_ends_tied_with_no_winner() {
+    let p = blackjack_prepare(4, 2, 20, "basic,hit-below-17", 92.0, vec![0, 20])
+        .expect("the tied game's config is valid");
+    let summary = p.summary_json();
+    assert!(summary.contains("\"completed\": true"), "{summary}");
+    assert!(
+        summary.contains("\"winner\": null, \"winner_name\": null"),
+        "{summary}"
+    );
+    // Seats 2, 3 and 4 share the top bankroll; seat 1 is below it.
+    let bankroll = |seat: u32| -> &str {
+        let at = summary
+            .find(&format!("\"{seat}\": {{\"name\""))
+            .expect("the seat is in the summary");
+        let rest = &summary[at..];
+        let from = rest.find("\"bankroll\": ").unwrap() + "\"bankroll\": ".len();
+        let len = rest[from..].find(',').unwrap();
+        &rest[from..from + len]
+    };
+    assert_eq!(
+        [bankroll(1), bankroll(2), bankroll(3), bankroll(4)],
+        ["-1.0", "3.0", "3.0", "3.0"]
+    );
 }
