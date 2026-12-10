@@ -202,3 +202,72 @@ fn config_checks_match_python() {
     assert_eq!(g.summary().strategies, vec!["basic", "basic"]);
     assert!(Config::strategies_from_names(["basic", "nope"]).is_err());
 }
+
+/// The first seed from 0 whose session ends with two or more seats sharing
+/// the highest bankroll.
+fn first_tied_seed(c: &Config) -> u64 {
+    (0u64..1000)
+        .find(|&seed| {
+            let s = simulate(c.clone(), seed);
+            let top = s.seats.iter().map(|x| x.bankroll_half).max().unwrap();
+            s.seats.iter().filter(|x| x.bankroll_half == top).count() > 1
+        })
+        .expect("a tied session in the first 1,000 seeds")
+}
+
+#[test]
+fn one_top_seat_wins_and_seats_sharing_the_top_tie() {
+    let (mut ties, mut wins) = (0, 0);
+    for seed in 0..60u64 {
+        let s = simulate(cfg(3, 1, 5), seed);
+        assert!(s.completed);
+        let top = s.seats.iter().map(|x| x.bankroll_half).max().unwrap();
+        let leaders: Vec<u32> = (0..s.seats.len())
+            .filter(|&i| s.seats[i].bankroll_half == top)
+            .map(|i| i as u32 + 1)
+            .collect();
+        if leaders.len() > 1 {
+            ties += 1;
+            assert_eq!(s.winner, None, "seed {}: a tie names no winner", seed);
+        } else {
+            wins += 1;
+            assert_eq!(s.winner, Some(leaders[0]), "seed {}", seed);
+        }
+        // standings stay an order: highest first, equal bankrolls by seat id
+        assert_eq!(s.standings[0], leaders[0], "seed {}", seed);
+    }
+    assert!(ties > 0 && wins > 0, "ties {} wins {}", ties, wins);
+}
+
+#[test]
+fn a_one_seat_game_always_has_a_winner() {
+    for seed in 0..30u64 {
+        assert_eq!(simulate(cfg(1, 1, 3), seed).winner, Some(1), "seed {}", seed);
+    }
+}
+
+#[test]
+fn a_tied_game_ends_with_a_null_winner_and_keeps_it_through_a_checkpoint() {
+    let (seats, decks, rounds) = (3u32, 1u32, 5u32);
+    let c = cfg(seats, decks, rounds);
+    let seed = first_tied_seed(&c);
+    let whole = log(seats, decks, rounds, seed);
+    assert!(
+        whole.ends_with("\"winner\": null, \"total_rounds\": 5, \"type\": \"GameOver\"}\n"),
+        "{}",
+        whole.lines().last().unwrap()
+    );
+    for cut in 0..=rounds {
+        resume_from_checkpoint(&c, &|| Xoshiro256ss::from_seed(seed), seed, cut, &whole);
+    }
+    // A checkpoint of the finished game restores it finished, with no winner.
+    let mut g = BlackjackGame::new(c.clone(), Xoshiro256ss::from_seed(seed), seed);
+    g.run();
+    let cp = g.checkpoint();
+    assert!(cp.is_over);
+    assert_eq!(cp.winner, None);
+    let back = BlackjackGame::from_checkpoint(c, seed, &cp, NullSink);
+    assert!(back.is_over());
+    assert_eq!(back.summary().winner, None);
+    assert_eq!(back.summary(), g.summary());
+}

@@ -94,6 +94,13 @@ impl J {
             other => panic!("not an array: {:?}", other),
         }
     }
+    /// An int, or None for null.
+    fn opt_i(&self) -> Option<i64> {
+        match self {
+            J::Null => None,
+            other => Some(other.i()),
+        }
+    }
     fn ints(&self) -> Vec<i64> {
         self.arr().iter().map(|x| x.i()).collect()
     }
@@ -450,7 +457,7 @@ fn check_row<R: GameRng>(row: &J, rng: R, census: &mut Census) {
     assert_eq!(s.completed, row.get("completed").b(), "completed {}", at);
     assert_eq!(
         s.winner.map(|w| w as i64),
-        Some(row.get("winner").i()),
+        row.get("winner").opt_i(),
         "winner {}",
         at
     );
@@ -625,6 +632,7 @@ fn blackjack_matches_the_python_engine_session_for_session() {
     let mut by_rng: BTreeMap<String, u64> = BTreeMap::new();
     let mut seat_sizes: BTreeMap<u64, u64> = BTreeMap::new();
     let mut mixes: BTreeMap<String, u64> = BTreeMap::new();
+    let mut tied: BTreeMap<String, u64> = BTreeMap::new();
     for line in data.lines().filter(|l| !l.trim().is_empty()) {
         let row = parse(line);
         let seed = row.get("seed").u();
@@ -637,10 +645,14 @@ fn blackjack_matches_the_python_engine_session_for_session() {
         *seat_sizes.entry(row.get("num_seats").u()).or_insert(0) += 1;
         let mix: Vec<&str> = row.get("strategies").arr().iter().map(|x| x.s()).collect();
         *mixes.entry(mix.join(",")).or_insert(0) += 1;
+        if row.get("winner").opt_i().is_none() {
+            *tied.entry(row.get("rng").s().to_string()).or_insert(0) += 1;
+        }
     }
     println!("sessions per rng: {:?}", by_rng);
     println!("sessions per table size: {:?}", seat_sizes);
     println!("strategy lists: {:?}", mixes);
+    println!("tied sessions per rng: {:?}", tied);
     println!("{:#?}", census);
 
     for rng in ["cpython", "v2"] {
@@ -649,6 +661,8 @@ fn blackjack_matches_the_python_engine_session_for_session() {
             "too few {} sessions",
             rng
         );
+        // A session where seats share the top bankroll names no winner.
+        assert!(tied.contains_key(rng), "no tied {} session", rng);
     }
     for seats in [1u64, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 100, 200, 500, 1000] {
         assert!(

@@ -518,6 +518,60 @@ class TestShoe(unittest.TestCase):
         return game.summary()
 
 
+class TestWinner(unittest.TestCase):
+    """One seat with the highest bankroll wins; two or more sharing it tie,
+    and a tie names no winner."""
+
+    def game_over(self, game):
+        return [e for e in game.events if isinstance(e, ev.GameOver)]
+
+    def test_seats_sharing_the_top_bankroll_tie(self):
+        # both seats stand on 20 against the dealer's 19: both +1
+        game = rigged([C(10), C(10, "Hearts"), C(10, "Clubs"),
+                       C(13), C(13, "Hearts"), C(9, "Diamonds")], seats=2)
+        game.play_round()
+        self.assertTrue(game.is_over)
+        self.assertEqual(game.seats[1].bankroll, game.seats[2].bankroll)
+        self.assertIsNone(game.winner)
+        summary = game.summary()
+        self.assertTrue(summary["completed"])
+        self.assertIsNone(summary["winner"])
+        self.assertIsNone(summary["winner_name"])
+        self.assertEqual(summary["standings"], [1, 2])
+        [over] = self.game_over(game)
+        self.assertIsNone(over.winner)
+        self.assertIsNone(over.to_dict()["winner"])
+
+    def test_one_top_seat_wins(self):
+        # seat 2 stands on 20, seat 1 on 18, dealer 19: seat 2 alone on top
+        game = rigged([C(10), C(10, "Hearts"), C(10, "Clubs"),
+                       C(8), C(13, "Hearts"), C(9, "Diamonds")], seats=2)
+        game.play_round()
+        self.assertEqual(game.winner, 2)
+        self.assertEqual(game.summary()["winner_name"], game.seats[2].name)
+        self.assertEqual(self.game_over(game)[0].winner, 2)
+
+    def test_one_seat_game_always_has_a_winner(self):
+        for seed in range(30):
+            game = BlackjackGame(1, 1, 3, seed=seed)
+            game.run()
+            self.assertEqual(game.winner, 1, seed)
+
+    def test_seeded_games_tie_exactly_when_the_top_is_shared(self):
+        ties = 0
+        for seed in range(60):
+            game = BlackjackGame(3, 1, 5, seed=seed, record_events=False)
+            summary = game.run()
+            top = max(s["bankroll"] for s in summary["seats"].values())
+            leaders = [sid for sid, s in summary["seats"].items() if s["bankroll"] == top]
+            if len(leaders) > 1:
+                ties += 1
+                self.assertIsNone(summary["winner"], seed)
+            else:
+                self.assertEqual(summary["winner"], leaders[0], seed)
+        self.assertGreater(ties, 0)
+
+
 class TestSessions(unittest.TestCase):
     def test_determinism(self):
         a = BlackjackGame(4, 6, 200, strategies=["basic", "hit-below-16"], seed=42)
