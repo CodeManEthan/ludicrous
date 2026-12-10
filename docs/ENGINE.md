@@ -100,6 +100,15 @@ one table can race strategies under identical conditions.
 each — "hands" counts *original* hands (one per seat per round), so EV is
 per initial bet, the same basis as published house-edge figures.
 
+At the end of a session `summary()["winner"]` is the one seat holding the
+highest bankroll, and `winner_name` its name. When two or more seats share
+the highest bankroll the session is a tie: both are `None` (`null` in JSON),
+in the summary and the `GameOver` event, and the tied seats are those in
+`summary()["seats"]` at that bankroll. The compare is exact (bankrolls are
+sums of halves), the Rust core decides it the same way, and a one-seat
+session always has a winner. `standings` orders the seats, highest bankroll
+first and equal bankrolls by seat id; it names no winner.
+
 Blackjack events: `StrategiesAssigned`, `ShoeShuffled`, `CardDealt` (seat 0 =
 dealer; `hand` = hand index within the seat), `SeatAction`, `HandSplit`
 (the last card of hand `hand` moves to new hand `new_hand` — replayers must

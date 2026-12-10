@@ -571,6 +571,14 @@ class TestWinner(unittest.TestCase):
                 self.assertEqual(summary["winner"], leaders[0], seed)
         self.assertGreater(ties, 0)
 
+    def test_command_line_names_a_tie(self):
+        from simulate import blackjack_winner_line
+        tie = BlackjackGame(4, 2, 20, strategies=["basic", "hit-below-17"], seed=34).run()
+        self.assertEqual(blackjack_winner_line(tie), "Winner: tie (Seat 2, Seat 3, Seat 4)")
+        win = BlackjackGame(4, 2, 20, strategies=["basic", "hit-below-17"], seed=1).run()
+        self.assertEqual(blackjack_winner_line(win), f"Winner: {win['winner_name']}")
+        self.assertIsNotNone(win["winner"])
+
 
 class TestSessions(unittest.TestCase):
     def test_determinism(self):

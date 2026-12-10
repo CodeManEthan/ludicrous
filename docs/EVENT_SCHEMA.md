@@ -190,8 +190,14 @@ and `GameOver` are shared with war; the rest are blackjack's own.
   hand order.
 - `RoundSettled.bankrolls` — every seat, cumulative units, rounded to one
   decimal place. This is the blackjack chart's data source.
-- `GameOver.winner` — the seat with the highest bankroll; ties break toward the
-  lower seat id.
+- `GameOver.winner` — the one seat with the highest bankroll, or `null` when two
+  or more seats share it: a tie, which names no winner. The bankroll compared is
+  the exact one, not the rounded `RoundSettled` figure (bankrolls are multiples
+  of 0.5, so the two agree). The tied seats are the seats at that bankroll in
+  the last `RoundSettled` (or the summary's `seats`); no field lists them. The
+  summary's `winner` and `winner_name` are `null` the same way. A one-seat game
+  always has a winner. `standings` is an order, not a win: highest bankroll
+  first, equal bankrolls by seat id.
 
 ## Ordering guarantees
 

@@ -1,7 +1,8 @@
 // Loads web/app.js in node with stubbed browser globals (the real
 // URLSearchParams) and prints what its pure helpers decide: run URLs and
 // their round trip, the banner's elimination summary, the speed labels of a
-// short game, and the rounds estimate on the committed grid. Driven by
+// short game, the rounds estimate on the committed grid, and how a Blackjack
+// game's end reads (a winner or a tie). Driven by
 // tests/test_web_helpers.py.
 import fs from "node:fs";
 import vm from "node:vm";
@@ -41,6 +42,7 @@ vm.runInContext(src + `
     try { return pickEngine(); } finally { v2Available = real; }
   },
   describeEliminations, speedLabel, estimateRounds, rowEstimate,
+  blackjackFinale, bestSeatTile,
 };`, ctx, { filename: "app.js" });
 const t = ctx.__t;
 const plain = (x) => JSON.parse(JSON.stringify(x));
@@ -174,5 +176,15 @@ for (const [p, d, lo, hi] of [[1000, 20], [700, 14, 512, 1000], [200, 4, 128, 25
     estimate: est(p, d) ?? null,
     rows: lo ? { lo: row(lo, d), hi: row(hi, d) } : null,
   };
+}
+
+// The end of Blackjack games: the finale line and the "Best seat" tile, for
+// the summaries the test hands over (both engines' shapes).
+if (process.env.LUDICROUS_BJ_SUMMARIES) {
+  const ends = JSON.parse(fs.readFileSync(process.env.LUDICROUS_BJ_SUMMARIES, "utf8"));
+  out.blackjackEnds = Object.fromEntries(Object.entries(ends).map(([name, { summary, net }]) => {
+    const [value, title] = t.bestSeatTile(summary);
+    return [name, { finale: t.blackjackFinale(summary, net), tile: value, tip: title ?? null }];
+  }));
 }
 process.stdout.write(JSON.stringify(out));
