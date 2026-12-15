@@ -107,7 +107,9 @@ fails unless they match the committed ones byte for byte. CI runs it on every pu
   Simulate a game plays a 1,000-player War game on 256 decks (seed 10, 14.5 million
   rounds), and Show me around walks through the page step by step. Tour, in the header,
   starts the walk again. Three presets sit under the header: Ludicrous War, 1,000 × 1,000 (130 million rounds, about 8 s to simulate in Chromium on the laptop above), and a
-  Blackjack strategy showdown.
+  Blackjack strategy showdown. When the welcome's game or a War preset finishes
+  simulating, a Simulation finished screen gives the rounds generated and a Play button;
+  playback starts on Play, not before.
 - **The whole game is simulated first.** War and Blackjack run in the browser on the Rust
   core. A progress screen shows the rounds so far, a bar against a typical long game of
   that size (for Blackjack, against the rounds asked for), and a Cancel button.

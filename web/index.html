@@ -385,6 +385,28 @@
     </div>
   </dialog>
 
+  <dialog id="ready" class="ready" aria-labelledby="readyTitle" aria-describedby="readyRoundsLine">
+    <button type="button" id="readyClose" class="ready-close" title="Close (Esc)" aria-label="Close">✕</button>
+    <div class="ready-badge" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="26" height="26"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <h2 id="readyTitle" class="ready-title">Simulation finished</h2>
+    <div class="ready-hero" id="readyRoundsLine">
+      <span id="readyRounds" class="ready-number">0</span>
+      <span class="ready-unit">rounds of <span id="readyGame">War</span> generated</span>
+    </div>
+    <dl class="ready-stats">
+      <div><dt id="readyPlayersLabel">Players</dt><dd id="readyPlayers">0</dd></div>
+      <div><dt>Decks</dt><dd id="readyDecks">0</dd></div>
+      <div id="readyTimeCell"><dt>Simulated in</dt><dd id="readyTime">0</dd></div>
+    </dl>
+    <button type="button" id="readyPlay" class="btn primary ready-play">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>
+      Play the game
+    </button>
+    <p class="ready-hint">The whole game is decided. Playback replays it round by round.</p>
+  </dialog>
+
     <div id="loading" class="loading" hidden>
       <div class="card">
         <div class="spinner"></div>

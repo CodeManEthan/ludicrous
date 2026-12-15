@@ -107,7 +107,7 @@ let v2RoundInFlight = false;
 let v2RoundQueued = null;
 let urlEngine = null;  // engine the URL asked for, consumed by the first run
 let loadGen = 0;       // bumped per loaded game, so late replies can't paint
-let playOnLoad = false;    // start playback as soon as the next game loads
+let playOnLoad = false;    // offer Play (the finished screen) when the next game loads
 let replaceUrlNext = false; // the next run replaces the URL instead of pushing
 
 // ---------------------------------------------------------------- helpers
@@ -1425,6 +1425,7 @@ function activate() {
   // The tour's steps were chosen for what was on screen; a new game (an
   // Import included) changes that, so it ends the tour.
   endTour();
+  if ($("#ready").open) $("#ready").close();
   pause();
   current = -1;
   pos = 0;
@@ -1476,7 +1477,7 @@ function activate() {
     buildGrid();
     seek(pendingRound !== null ? pendingRound : 0);
     pendingRound = null;
-    if (playOnLoad) togglePlay();
+    if (playOnLoad) openReady();
   } else {
     $("#condensedNote").textContent = blackjack
       ? `This session ran ${fmt.format(state.rounds)} rounds — too long for hand-by-hand playback, ` +
@@ -3204,7 +3205,8 @@ async function runPreset(name) {
 }
 
 // "Simulate a game" in the welcome popup plays the showcase game: simulated
-// in the browser, then played back, with no Highlights reel. Its URL
+// in the browser, then the finished screen offers Play, with no Highlights
+// reel. Its URL
 // replaces the bare one, so Back never lands on an empty page. Without the
 // in-browser engine (the server engine refuses 1,000 players), or if the run
 // fails or is canceled, the empty state and its presets stay, no error.
@@ -3228,6 +3230,53 @@ async function playArrival() {
     button.disabled = false;
   }
 }
+
+// The finished screen. A preset or the welcome popup's game used to start
+// playing the moment it was simulated; now it stops here first: the
+// simulation is done, this many rounds, and Play starts the playback. Closing
+// it instead (the close button, Escape, the backdrop) leaves the game at its
+// start, paused, as a plain Simulate does.
+function openReady() {
+  if (!state || state.mode !== "full") return;
+  const blackjack = state.game === "blackjack";
+  $("#readyGame").textContent = blackjack ? "Blackjack" : "War";
+  $("#readyPlayersLabel").textContent = blackjack ? "Seats" : "Players";
+  $("#readyPlayers").textContent = fmt.format(Number($("#players").value));
+  $("#readyDecks").textContent = fmt.format(Number($("#decks").value));
+  $("#readyTimeCell").hidden = state.prepareMs === undefined;
+  if (state.prepareMs !== undefined) $("#readyTime").textContent = fmtMs(state.prepareMs);
+  $("#ready").showModal();
+  $("#readyPlay").focus();
+  countUp($("#readyRounds"), state.rounds);
+}
+
+// The round count runs up to its value as the screen opens (not with
+// reduced motion). Stops if the screen closes first.
+function countUp(el, target) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    el.textContent = fmt.format(target);
+    return;
+  }
+  const startedAt = performance.now();
+  const duration = 700;
+  const step = (now) => {
+    const t = Math.min(1, (now - startedAt) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    el.textContent = fmt.format(Math.round(target * eased));
+    if (t < 1 && $("#ready").open) requestAnimationFrame(step);
+    else el.textContent = fmt.format(target);
+  };
+  requestAnimationFrame(step);
+}
+
+$("#readyPlay").addEventListener("click", () => {
+  $("#ready").close();
+  togglePlay();
+});
+$("#readyClose").addEventListener("click", () => $("#ready").close());
+$("#ready").addEventListener("click", (event) => {
+  if (event.target === $("#ready")) $("#ready").close();
+});
 
 function replaySeed(seed) {
   $("#seed").value = seed;
@@ -3339,7 +3388,7 @@ $("#overlay").addEventListener("click", (event) => {
 // While a dialog is open (What is this?, the welcome popup, the tour) the page takes
 // no keys: Escape belongs to the dialog, and Space can't play behind it.
 function dialogOpen() {
-  return $("#about").open || $("#intro").open || $("#tour").open;
+  return $("#about").open || $("#intro").open || $("#tour").open || $("#ready").open;
 }
 
 document.addEventListener("keydown", (event) => {
@@ -3957,6 +4006,7 @@ window.addEventListener("popstate", () => {
   // flag).
   endTour();
   if ($("#intro").open) $("#intro").close();
+  if ($("#ready").open) $("#ready").close();
   historyNav = true;
   const params = new URLSearchParams(location.search);
   if (!applyUrlParams(params)) {
