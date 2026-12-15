@@ -385,6 +385,20 @@
     </div>
   </dialog>
 
+  <dialog id="ready" class="about intro ready" aria-labelledby="readyTitle" aria-describedby="readyText">
+    <div class="about-body">
+      <div class="about-head">
+        <h2 id="readyTitle">Simulation finished</h2>
+        <button type="button" id="readyClose" class="btn icon" title="Close (Esc)" aria-label="Close">✕</button>
+      </div>
+      <p class="ready-count"><span id="readyRounds">0</span> rounds generated</p>
+      <p id="readyText"></p>
+      <div class="intro-actions">
+        <button type="button" id="readyPlay" class="btn primary">▶ Play</button>
+      </div>
+    </div>
+  </dialog>
+
     <div id="loading" class="loading" hidden>
       <div class="card">
         <div class="spinner"></div>

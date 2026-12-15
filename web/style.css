@@ -646,6 +646,16 @@ header > .link-btn { font-size: 13px; }
    own line, at the end of it on a desktop. */
 .intro .intro-dismiss { text-align: end; }
 
+/* --- the finished screen: after a preset or the welcome popup's game is
+   simulated, before it plays --- */
+.ready .about-body .ready-count {
+  font-size: 22px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  margin-top: 14px;
+}
+.ready #readyText { color: var(--muted); font-size: 13px; margin-top: 4px; }
+
 /* --- the guided tour ---
    The dialog covers the viewport, transparent, so the page behind stays
    visible and undimmed while it is inert. app.js places the rings and the
