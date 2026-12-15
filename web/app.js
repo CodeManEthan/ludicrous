@@ -3239,17 +3239,34 @@ async function playArrival() {
 function openReady() {
   if (!state || state.mode !== "full") return;
   const blackjack = state.game === "blackjack";
-  const players = Number($("#players").value);
-  const decks = Number($("#decks").value);
-  const parts = [
-    `${fmt.format(players)} ${blackjack ? "seat" : "player"}${players === 1 ? "" : "s"}`,
-    `${fmt.format(decks)} deck${decks === 1 ? "" : "s"}`,
-  ];
-  if (state.prepareMs !== undefined) parts.push(`simulated in ${fmtMs(state.prepareMs)}`);
-  $("#readyRounds").textContent = fmt.format(state.rounds);
-  $("#readyText").textContent = parts.join(" · ");
+  $("#readyGame").textContent = blackjack ? "Blackjack" : "War";
+  $("#readyPlayersLabel").textContent = blackjack ? "Seats" : "Players";
+  $("#readyPlayers").textContent = fmt.format(Number($("#players").value));
+  $("#readyDecks").textContent = fmt.format(Number($("#decks").value));
+  $("#readyTimeCell").hidden = state.prepareMs === undefined;
+  if (state.prepareMs !== undefined) $("#readyTime").textContent = fmtMs(state.prepareMs);
   $("#ready").showModal();
   $("#readyPlay").focus();
+  countUp($("#readyRounds"), state.rounds);
+}
+
+// The round count runs up to its value as the screen opens (not with
+// reduced motion). Stops if the screen closes first.
+function countUp(el, target) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    el.textContent = fmt.format(target);
+    return;
+  }
+  const startedAt = performance.now();
+  const duration = 700;
+  const step = (now) => {
+    const t = Math.min(1, (now - startedAt) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    el.textContent = fmt.format(Math.round(target * eased));
+    if (t < 1 && $("#ready").open) requestAnimationFrame(step);
+    else el.textContent = fmt.format(target);
+  };
+  requestAnimationFrame(step);
 }
 
 $("#readyPlay").addEventListener("click", () => {
